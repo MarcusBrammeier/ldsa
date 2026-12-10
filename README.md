@@ -18,6 +18,10 @@ the format is not frozen, and every wire change bumps the revision. Conformance
 vectors are in `tests/vectors`; the scalar reference implementation in this
 repository is the implementation that ships with 0.13.0.
 
+> This repository starts at 0.13.0. History, tags and release artifacts for
+> 0.11.x–0.12.x are preserved in the archived
+> [`MarcusBrammeier/ldsa-legacy`](https://github.com/MarcusBrammeier/ldsa-legacy).
+
 ## Why LDSA?
 
 | | DSF | DSDIFF / DST | WavPack DSD | LDSA |
