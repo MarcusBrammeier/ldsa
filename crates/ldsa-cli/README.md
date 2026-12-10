@@ -36,7 +36,7 @@ Licensed **MIT OR Apache-2.0**.
 
 The fast encoder and threaded reader are the separate `ldsa-fast` binary
 (GPL-3.0-only, commercial option): same bytes, faster encode and decode. The
-sanitized reference benchmark and method are in
+reference benchmark and method are in
 <https://github.com/MarcusBrammeier/ldsa/blob/main/docs/BENCHMARKS.md>; run the
 harness in `benchmarks/` for local numbers.
 

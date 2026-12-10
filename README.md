@@ -24,12 +24,12 @@
 
 ---
 
-**LDSA** (*Leviathan Delta-Sigma Audio*) is a lossless archival container and
-64-tap integer FIR codec for **1-bit DSD audio** (`.dsf` and `.dff`). It gives
-DSD bitstreams per-frame CRC-32C isolation, O(1) random seek, and a
+**LDSA** (*Leviathan Delta-Sigma Audio*) is a **lossless 1-bit delta-sigma
+(PDM/DSD) archival container and 64-tap integer FIR codec** for `.dsf` and
+`.dff` at DSD64–DSD512, stereo and multichannel. It preserves the exact 1-bit
+bitstream while adding per-frame CRC-32C isolation, O(1) random seek, and a
 format-agnostic canonical SHA-256 master `HASH` — with **zero external
-dependencies** in the MIT/Apache-2.0 reference core. It is not a PCM format and
-it is not a player.
+dependencies** in the MIT/Apache-2.0 reference core.
 
 > **Status: 0.14.1, wire revision 2.** Pre-1.0 and not yet frozen; every wire
 > change bumps the revision, and revision-1 archives remain readable.
@@ -39,8 +39,8 @@ it is not a player.
 | **Throughput (6t)** | **1.56× encode** (`63.6` vs `40.7 MB/s`) · **1.52× verify** · **1.39× audit** · **1.44× unpack** (`69.7 MB/s`) |
 | **Density** | **−5.69% smaller on DSD64/SACD** (88 tracks, 627 MB saved) · **−1.34% overall** · DSD128 `+0.98%`, public 10-file set `+2.67%` |
 | **Determinism** | **Bit-for-bit identical** output across scalar, 1-thread, and N-thread SIMD (same SHA-256) |
-| **Memory & Integrity** | **15–20 MB peak RSS** · **183/183** verified (incl. non-zero-padded DSF tails where `wavpack -v` aborts) |
-| **Core & Assurance** | **0 external crates** · 115 core/CLI tests (+18 in `ldsa-fast`) · 34 pinned vector/hostile fixtures · 6 `cargo-fuzz` targets |
+| **Memory & Integrity** | **15–20 MB peak RSS** (`40.9 MB` verify) · **183/183** verified (incl. non-zero-padded DSF tails where `wavpack -v` aborts) |
+| **Core & Assurance** | **0 external crates** · 115 core/CLI tests (+18 in `ldsa-fast`) · **33 pinned vector/hostile fixtures** · 6 `cargo-fuzz` targets |
 
 ---
 
@@ -79,7 +79,7 @@ Prebuilt binaries for Linux (`x86_64` gnu/musl, `aarch64`), macOS (`arm64`,
 | Canonical master `HASH` | none | none | raw MD5 (format-bound) | **MSB-first SHA-256 (DSF = DSDIFF)** |
 | Thread-count determinism | — | — | size varies (`<0.08%`) | **bit-identical (1t / Nt / scalar)** |
 | Verified ingest on padded DSF tails | — | — | `-v` aborts on non-zero pad | **100% pass (hashes true bit count)** |
-| Uncompressed archival profile | native | native | none | **LDSA-RAW (`0%` expansion cap)** |
+| Uncompressed archival profile | native | native | none | **LDSA-RAW (uncompressed framed profile)** |
 | Extension metadata | trailing ID3v2 | chunks | APEv2 + wrapper | **strict `EXTB` (`HASH`, `ID3 `, `PRIO`)** |
 | Reference core dependencies | — | — | C library | **0 external crates (MIT/Apache-2.0)** |
 
@@ -189,7 +189,7 @@ cargo build --release
 - [x] Revision-1 compatibility corpus.
 - [x] Standalone `k=8`, `HASH`, `PRIO` v2, non-zero layout, and FIR tag 1
   vectors.
-- [x] [DSD256 reference-corpus benchmark](docs/BENCHMARKS.md#10-file-public-corpus) (10 files).
+- [x] [Reproducible 10-file DSD64–DSD256 public corpus benchmark](docs/BENCHMARKS.md#10-file-public-corpus).
 - [x] Prebuilt binaries for Linux (`x86_64` gnu/musl, `aarch64`), macOS
   (`arm64`/`x86_64`), and Windows `x86_64` from the tag-triggered release
   workflow.

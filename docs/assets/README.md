@@ -1,10 +1,9 @@
 # Visual assets
 
-Source: provided `visual_gallery.pdf` (2026-12-10), extracted as PNG.
-
 - `hero.png` — 1280×360 README hero banner
 - `social-preview.png` — 1280×640 GitHub social-preview card; upload this in
   repository settings → Social preview
+- `throughput.png` — throughput comparison chart
 - `container-wire.png` — container layout diagram
 - `density.png` — density comparison chart
 
