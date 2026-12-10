@@ -39,32 +39,9 @@ and `tests/vectors` so a download can audit a conformance file without cloning.
 
 ## Measured
 
-Corpus: 184 DSF files scanned, **183 valid** — 13.98 h of DSD, 57,945 MB
-uncompressed. 64 KiB frames. One truncated source is rejected as
-`header_invalid` in every configuration.
-
-| config | ratio | encode throughput | DSD64 stereo real time | peak RSS |
-|---|---:|---:|---:|---:|
-| `ldsa pack` (scalar, 1t) | 1.852× | 5.03 MB/s | 7.1× | 8 MB |
-| `ldsa-fast` 1t | 1.852× | 15.51 MB/s | 22.0× | 10 MB |
-| `ldsa-fast` 6t | 1.852× | 65.62 MB/s | 92.9× | 20 MB |
-| WavPack 5.8.1 `-h` 1t | 1.828× | 13.28 MB/s | 18.8× | 15 MB |
-| WavPack 5.8.1 `-h` mt | 1.827× | 36.79 MB/s | 52.1× | 17 MB |
-
-- LDSA is **1.4 % smaller than WavPack 5.8.1 `-h`** overall: **7.5 % smaller**
-  on DSD64 stereo, **2.0 % smaller** on DSD64 6-channel, **1.0 % larger** on
-  DSD128 stereo.
-- The `ldsa-fast` rows are the separate GPL-3.0 add-on, not part of the core
-  tarball: 3.1× the scalar path at one thread and 13× at six, writing
-  byte-identical output. Density is not a paid tier, only speed.
-- Peak RSS stays under 21 MB including the add-on; the scalar core stays under
-  9 MB.
-
-The scalar numbers are the reference core. The accelerated add-on writes the
-same container with a different kernel; density is identical, so the only thing
-a commercial licence buys is speed and the right to link it into closed source.
-
-The full table and method are in `docs/BENCHMARKS.md`.
+Benchmark results are no longer published in this repository; they go stale
+with host, corpus and tool versions. Reproduce them with the benchmark harness
+on your own machine.
 
 ## Scope and caveats
 

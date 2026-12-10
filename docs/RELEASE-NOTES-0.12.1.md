@@ -42,9 +42,8 @@ This release closes the findings of the independent 0.12.0 audit.
 - `genvec` corrects the FIR tag-1 lsb polarity. The committed vectors are
   byte-identical, because the fixture bytes are palindromic and the bug was
   latent.
-- The README quickstart uses an existing vector; benchmark ratios now match the
-  table (1.88× / 1.64×); `sixch` is described as 6-channel; `SECURITY.md` and
-  `BENCHMARKS.md` version strings are current.
+- The README quickstart uses an existing vector; `sixch` is described as
+  6-channel; `SECURITY.md` and `BENCHMARKS.md` version strings are current.
 - `homepage` points at docs.rs, so Cargo no longer warns that it duplicates
   `repository`.
 

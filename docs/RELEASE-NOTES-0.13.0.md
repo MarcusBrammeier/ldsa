@@ -34,18 +34,11 @@ exposes a frame's offset and length under a validated layout. The scalar reader
 uses `FrameReader` one frame at a time; the accelerated reader runs the same
 `decode_frame_image_into` over a credit-bounded worker pool.
 
-## Measured cost of the split
+## Measured
 
-Four DSD64 tracks (637 MB, 6-vCPU host), end-to-end:
-
-| pass | 1 worker | 6 workers |
-|---|---:|---:|
-| `audit` (decode + CRC + hash) | 12.69 MB/s | 62.03 MB/s |
-| `unpack` (decode + write) | 12.70 MB/s | 69.43 MB/s |
-
-The 6-worker numbers agree with the published 64.82 MB/s corpus row (which is
-`unpack` plus byte-compare). Single-threaded decode is still ~18× real time for
-DSD64 stereo; the difference matters for bulk verification, not playback.
+Benchmark results are no longer published in this repository; they go stale
+with host, corpus and tool versions. Reproduce them with the benchmark harness
+on your own machine.
 
 ## Compatibility
 

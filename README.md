@@ -124,39 +124,11 @@ with `PAYLOAD_CODEC` clear, so any reader decodes it without new code. `ldsa
 convert` and `ldsa pack --raw` write it. It trades size for a codec-free path
 and keeps the framing, per-frame CRC and canonical `HASH`.
 
-## Measured on the reference core
+## Benchmarks
 
-The 0.9.0 numbers were measured 2026-12-07/08 on the six-core i5-9500 reference
-host: 184 DSF files scanned, **183 valid** (13.98 h of DSD, 57,945 MB), one
-truncated source rejected. Each file is page-cache warmed by a 4 MiB sequential
-read immediately before its timed encode, and `sync()` runs after the child is
-reaped, so throughput is codec CPU, not cold storage I/O. WavPack rows use 5.8.1
-`-h -y -q -o`, with `--threads=1` for the one-thread column and default
-threading for the multi-thread column.
-
-| config | ratio | throughput | DSD64 stereo real time | peak RSS |
-|---|---:|---:|---:|---:|
-| `ldsa pack` (scalar, 1t) | 1.852× | 5.03 MB/s | 7.1× | 8 MB |
-| `ldsa-fast` 1t | 1.852× | 15.51 MB/s | 22.0× | 10 MB |
-| `ldsa-fast` 6t | 1.852× | 65.62 MB/s | 92.9× | 20 MB |
-| WavPack 5.8.1 `-h` 1t | 1.828× | 13.28 MB/s | 18.8× | 15 MB |
-| WavPack 5.8.1 `-h` mt | 1.827× | 36.79 MB/s | 52.1× | 17 MB |
-
-`ldsa pack` includes frame read-back verification. Its unverified rate on this
-corpus is 9.46 MB/s (1.88× the verified row), so the scalar-vs-`ldsa-fast` gap
-above is 3.1× verified and 1.64× like-for-like (15.51 vs 9.46 MB/s); see
-`docs/BENCHMARKS.md`.
-
-LDSA is **1.4% smaller** than WavPack on this corpus — 7.5% smaller on DSD64
-stereo, 2.0% smaller on DSD64 6-channel, 1.0% larger on DSD128 stereo. Four
-files classify `padding_normalized` (non-zero DSF tail padding is rewritten as
-the specification's zeros; audio identical), and one truncated source is
-rejected. Peak RSS stays under 21 MB including the accelerated add-on; the
-scalar core stays under 9 MB. If `ldsa pack` reports ~5 MB/s, that is the scalar
-path working as intended, not a broken build. The `ldsa-fast` rows are the
-separate GPL-3.0 add-on, not part of the core tarball; its output is
-byte-identical to the scalar path. Full method and per-rate tables:
-`docs/BENCHMARKS.md`.
+Benchmark results are not published here: they depend on the host, corpus and
+tool versions, and go stale quickly. `benchmarks/sweep.sh` reproduces the sweep
+on a local corpus; `docs/BENCHMARKS.md` documents the method and its caveats.
 
 `EncodeConfig` in `ldsa_core::format` is the public tuning surface:
 `probs_stride` and `empirical_sigma` are the useful knobs; `batch_cap` bounds a

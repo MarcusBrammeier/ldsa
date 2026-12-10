@@ -36,9 +36,8 @@ cargo run -p ldsa-cli --features genvec --bin genvec -- <out-dir>
 Licensed **MIT OR Apache-2.0**.
 
 The fast encoder is the separate `ldsa-fast` binary (GPL-3.0-only): same bytes,
-about 3.1× the scalar encoder's throughput on one thread in the published
-cross-mode benchmark (1.73× when both are unverified). If `ldsa pack` reports
-about 5 MB/s, that is the scalar reference path working as intended.
+faster encoder. Benchmark results are not published; measure on your own host
+with the harness in `benchmarks/`.
 
 - Specification, vectors and benchmarks:
   <https://github.com/MarcusBrammeier/ldsa>

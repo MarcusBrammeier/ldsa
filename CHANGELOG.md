@@ -35,8 +35,8 @@ tier, so the permissive CLI is single-threaded end to end.
   and threaded readers accept and reject exactly the same files.
 - `ldsa_core::stream::frame_span` is public: offset/length of a frame under a
   validated layout.
-- Measured decode on four DSD64 tracks (637 MB): 12.7 MB/s with one worker,
-  62–69 MB/s with six. The single-threaded CLI is the 12.7 MB/s path.
+- Decode throughput measurements are not published; run the benchmark harness
+  locally.
 
 ## 0.12.1 — 2026-12-10
 
