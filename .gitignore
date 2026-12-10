@@ -1,0 +1,13 @@
+/target
+# Release tarballs built by hand for a tag; the assets live on the release page.
+/dist
+
+# cargo-fuzz writes generated units next to the seeds; only the seeds are tracked.
+fuzz/corpus/*/*
+!fuzz/corpus/*/archive-k16.ldsa
+!fuzz/corpus/*/fir.ldsa
+!fuzz/corpus/*/raw.ldsa
+!fuzz/corpus/*/base.dsf
+!fuzz/corpus/*/base.dff
+!fuzz/corpus/*/base.ldsam
+!fuzz/corpus/*/current-*

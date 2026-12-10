@@ -1,0 +1,27 @@
+LDSA — Leviathan Delta-Sigma Audio
+Copyright (c) 2026 Marcus Brammeier
+
+Licensing
+---------
+Reference code in this repository is available under either of:
+
+  * MIT License (see LICENSE-MIT)
+  * Apache License, Version 2.0 (see LICENSE-APACHE)
+
+The specification text in spec/SPEC.md is licensed under the Creative Commons
+Attribution 4.0 International License (CC BY 4.0); see LICENSE-SPEC. Attribution:
+"LDSA specification, Copyright (c) 2026 Marcus Brammeier, CC BY 4.0."
+
+The conformance vectors in tests/vectors are dedicated to the public domain
+under CC0 1.0; see tests/vectors/LICENSE.
+
+An accelerated encoder is published separately as `ldsa-fast` under
+GPL-3.0-only, with a commercial licence available for closed-source embedding.
+It is not part of this distribution and nothing in it is required to build or
+use the core.
+
+The name LDSA and any associated logos are project identifiers. No trademark
+license is granted by the copyright or specification licenses; the terms of use
+are in TRADEMARK.md. The name is not registered.
+
+This repository has no runtime dependencies outside the Rust standard library.

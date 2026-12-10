@@ -1,0 +1,38 @@
+[package]
+name = "ldsa-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.ldsa-core]
+path = "../crates/ldsa-core"
+
+[[bin]]
+name = "container"
+path = "fuzz_targets/container.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "dsf"
+path = "fuzz_targets/dsf.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "dff"
+path = "fuzz_targets/dff.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "ldsam"
+path = "fuzz_targets/ldsam.rs"
+test = false
+doc = false

@@ -1,0 +1,23 @@
+# Benchmarks
+
+`sweep.sh` is the reproducible encode sweep: one file at a time, each source
+read once through the page cache immediately before the timed encode. It emits
+CSV so the tables in `docs/BENCHMARKS.md` can be rebuilt without hand timing.
+
+```sh
+benchmarks/sweep.sh /path/to/dsf-corpus benchmarks/results.csv
+```
+
+Set `LDSA`, `LDSA_FAST` and `THREADS` to point at other binaries or a different
+thread count. The script does not verify output; run `ldsa audit` or
+`ldsa-fast --verify` separately.
+
+The CSV now records output bytes and the compression ratio, and the temporary
+encode lives in the output directory rather than `/tmp`. Timing falls back to
+`python3` or `perl` when the platform's `date` has no `%N`, and file sizes use
+`stat -f` on BSD/macOS. If `wavpack` is on `PATH`, `-h` and `-hh` rows are added.
+
+The published 0.9.x table is the last full-corpus sweep. The encoder kernel is
+unchanged through 0.11.x, but the 0.11.x releases have not been re-swept. The
+library used for that table has no DSD256/DSD512 material, so those rates are not
+measured; ARM64 numbers require an ARM64 host.

@@ -1,0 +1,161 @@
+# Changelog
+
+## 0.13.0 — 2026-12-10
+
+Wire revision unchanged. This release moves threaded decode to the accelerated
+tier, so the permissive CLI is single-threaded end to end.
+
+- **Licence boundary: threaded decode moved out of the permissive CLI.**
+  `ldsa audit --threads` and `ldsa unpack --threads` are gone from `ldsa-cli`;
+  every command it ships (`info`, `audit`, `convert`, `pack`, `unpack`) is now
+  single-threaded, matching `ldsa-core`. The threaded reader lives in
+  `ldsa-fast` as `ldsa-fast audit` / `ldsa-fast unpack`.
+- **Shared preamble.** The file-backed header/index/extension/footer validation
+  that both CLIs need moved into `ldsa_core::stream::plan_file`, so the scalar
+  and threaded readers accept and reject exactly the same files.
+- `ldsa_core::stream::frame_span` is public: offset/length of a frame under a
+  validated layout.
+- Measured decode on four DSD64 tracks (637 MB): 12.7 MB/s with one worker,
+  62–69 MB/s with six. The single-threaded CLI is the 12.7 MB/s path.
+
+## 0.12.1 — 2026-12-10
+
+Wire revision unchanged. Fixes from the 0.12.0 independent audit.
+
+- `encode_fir*` and `encode_with_priors` run `validate`; a hand-built container
+  with out-of-order frames is refused (panic) instead of being written as an
+  archive this crate cannot decode.
+- `attach_chunk*` refuses `PRIO` on a `FLAG_FIR` or uncompressed archive, which
+  previously set flags the decoder rejects.
+- `codec::encode_fir_into` clamps a zero probability byte (only reachable from a
+  hand-built `FirModel`; wire models are already rejected by `from_bytes`).
+- `ldsa pack` preserves a `.dff` `ID3 ` tag, as `convert` already did.
+- `ldsa pack --threads` is an error; it was advertised and ignored.
+- A trailing value-taking flag (`--frame-bytes`, `--stride`) is an error rather
+  than a silent default; `convert` reports the post-tag file size.
+- `genvec` fixes the FIR tag-1 lsb polarity (byte-identical on current vectors).
+- DSDIFF form-size arithmetic is fully checked; `sweep.sh` no longer divides by
+  a zero-second clock.
+- DSF robustness: `DsfStream::open` rejects a data chunk that runs past EOF,
+  `DsfWriter::finish` refuses a short stream instead of zero-filling it, and
+  `parse_dsf` now agrees with `read_metadata`/`tag_range` that a metadata
+  offset exactly at EOF is corrupt. `superblock_crc` documents and asserts its
+  64-byte input.
+- CI: Windows release archives are `.zip`; repository topics and homepage are
+  set; a Code of Conduct was added.
+- Docs: quickstart uses an existing vector, benchmark ratios match the table,
+  `SECURITY.md`/`BENCHMARKS.md` version strings updated, `sixch` described as
+  6-channel; `homepage` points at docs.rs so Cargo stops warning.
+
+## 0.12.0 — 2026-12-10
+
+Wire revision 2 unchanged. Conformance vectors expanded (standalone k=8,
+PRIO v2, `HASH`, non-zero layout, FIR tag 1); the vector hashes therefore differ
+from 0.11.1.
+
+- DSDIFF ingest preserves top-level `ID3 ` chunks; 5.1 channel IDs follow the
+  DSDIFF standard; the chunk walk is capped.
+- `from_dsf` writes the current minor version for non-zero layouts.
+- `sweep.sh` is portable to macOS/BSD, writes beside the output, records output
+  bytes and ratio, and adds WavPack `-h`/`-hh` rows.
+- Doctest examples on docs.rs; licensing/security pointers and Discussions.
+- Tag-triggered release workflow with Linux/macOS/Windows/ARM64 artifacts,
+  checksums and build provenance.
+
+## 0.11.1 — 2026-12-10
+
+Integrity and robustness patch. Wire revision 2 unchanged; 0.11.0 archives
+decode identically.
+
+- Reject unindexed gaps before frame 0, between frames and in zero-frame
+  archives (previously `audit` could report `CLEAN`).
+- Reject nonzero `LEND`, `PRIO` and `HASH` reserved/flag bytes.
+- Record the declared DSF bit count and hash the master, not padding, in
+  streaming ingest.
+- Charge the frame index in the streaming k=8 decision, restoring in-memory
+  parity and the 0% expansion cap.
+- Validate channels, payload size, frame index and extension-chunk count before
+  writing; bound streaming `frame_bytes`.
+- Refuse unrepresentable runtime-k payloads instead of emitting silent garbage.
+- Checked 32-bit offset conversions across DSF/DSDIFF, framing and the CLI.
+- Atomic CLI outputs with same-file guards; DFF tag passthrough; bounded
+  `info` reads; strict option and `--frame-bytes` parsing; JSON escaping.
+- `RawWriter` no longer retains frame offsets it never writes.
+- Added regression tests for every finding.
+
+## 0.11.0 — 2026-12-09
+
+First public release after the repository history reset. The audio wire remains
+revision 2; the LDSAM sidecar moves to version 2 with a per-chunk CRC-32C.
+Version 1 sidecars remain readable. The 0.10.0 and older crates are yanked;
+0.10.1 was never published.
+
+- **LDSAM chunk CRC.** Every sidecar chunk in version 2 carries a CRC-32C over
+  its body. A corrupt chunk is rejected by name; version 1 sidecars (no chunk
+  CRC) still parse. `base.ldsam` is now version 2.
+
+- **Fixed a revision-1 read regression.** v0.9.0 set `FLAG_BLOB_LEN32` on every
+  default 65,536-byte frame but wrote the outer FIR channel length as u16.
+  v0.10.0 read that length as u32 whenever the flag was set, so it rejected
+  every default archive written by v0.9.0 and `ldsa-fast` v0.9.1. The reader now
+  gates the widened outer length on `version_minor >= 2` and keeps the wide
+  width for the inner k=8 blob. A real v0.9.0 one-frame fixture pins it.
+- `.dff` pack now prints `HASH verified`, not `verified`: the digest check
+  catches an audio/padding/bit-count mismatch but not a corrupt frame. The
+  `.dsf` path still decodes every frame; `ldsa audit` is the frame verifier.
+- `ldsa convert` and `ldsa pack` on DSDIFF now stream one interleaved block at a
+  time through `ldsa_core::dff::DffStream` instead of loading the whole file.
+  Output is byte-identical; peak RSS fell from 486 MiB to 10.8 MiB on a 242 MB
+  `.dff`.
+- `ldsa unpack --dff` now streams the interleaved `DSD ` chunk through
+  `ldsa_core::dff::DffWriter` on the ordered parallel pipeline, instead of
+  decoding the archive and building the whole `.dff` in memory.
+- `ldsa convert` now attaches the canonical `HASH` to its raw output. The
+  minimal `raw.ldsa` conformance vector stays HASH-free by design.
+- `ldsa-fast --verify` decodes the temporary archive on the same thread count
+  as the encode; each worker owns a contiguous frame range and the source is
+  compared in order.
+- `pattern.dsf`/`pattern.ldsa` add a committed non-palindromic vector; a
+  byte-reversal or bit-reversal bug cannot hide in the two-value `base.dsf`.
+- The vector matrix now covers current-wire 64 KiB `BLOB_LEN32`, `FOOTER`,
+  fast-start, standalone k=8, six-channel, a non-byte-multiple tail, and a FIR
+  fallback. `CANONICAL-HASHES` publishes the expected master digest for every
+  source/container.
+- Committed malformed fixtures under `tests/vectors/invalid/`; the fuzz corpus
+  is seeded with revision-2 and LDSAM-v2 files.
+- CI tests ARM64/macOS/Windows; `ldsa-fast` has a differential fuzz target
+  asserting byte-identical output against the core.
+- `decode_frame_at` refuses a frame whose header index does not match the
+  requested index.
+- `context_k` must be 0 when no `PRIO` table is present; `PRIORS` on an
+  uncompressed file is rejected in `decode_header`, not only in `decode`.
+- `attach_chunk_file_source` restores the old extension block if the replacement
+  write fails.
+- SPEC: corrected the PRIO u8 update, the `BLOB_LEN32` threshold, the
+  revision-2 wording, the HASH/ID3/private chunk placement, the `ORIG` key
+  order, and added LDSAM chunk schemas.
+- `base.ldsam` is now version 2 with per-chunk CRC-32C; it still carries no
+  artist/album in `TAGS`, and `ORIG.tool` is an object. Vectors and `SHA256SUMS`
+  regenerated.
+- `ldsa-fast`: PID-scoped temp file, canonical source-path check, `--threads`
+  clamped to 1..=64, benchmark bin behind a `bench` feature, and the
+  `LDSA_PRED_SIMD` override honored in the fused encoder.
+- Docs: stale status strings, the broken `ORIG-CHUNK` link, the duplicate
+  TRADEMARK file, MSRV/homepage fields, CI parity, `SECURITY.md`, issue
+  templates, and the tier-1 benchmark row.
+
+## 0.10.0 — 2026-12-09
+
+Wire revision 2: widened superblock CRC (bytes 60..64) and widened 64 KiB FIR
+channel lengths. Pre-1.0 audit fixes across framing, bounds and durability.
+See `docs/RELEASE-NOTES-0.10.0.md`.
+
+## 0.9.1 — 2026-12-08
+
+Licensing, docs and naming cleanup. See `docs/RELEASE-NOTES-0.9.0.md` and the
+0.9.1 notes in the `ldsa-fast` repository.
+
+## 0.9.0 — 2026-12-08
+
+First public release: LDSA container, scalar codec, DSF/DSDIFF adapters, LDSAM
+sidecar. See `docs/RELEASE-NOTES-0.9.0.md`.

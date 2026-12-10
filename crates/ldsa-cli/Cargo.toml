@@ -1,0 +1,30 @@
+[package]
+name = "ldsa-cli"
+version = "0.13.0"
+edition = "2021"
+rust-version = "1.87"
+homepage = "https://docs.rs/ldsa-cli"
+description = "Reference command line for the LDSA container"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/MarcusBrammeier/ldsa"
+documentation = "https://docs.rs/ldsa-cli"
+readme = "README.md"
+keywords = ["ldsa", "dsd", "audio", "codec", "command-line"]
+categories = ["multimedia::audio", "command-line-utilities"]
+
+[[bin]]
+name = "ldsa"
+path = "src/main.rs"
+
+[[bin]]
+name = "genvec"
+path = "src/bin/genvec.rs"
+required-features = ["genvec"]
+
+[features]
+# `genvec` is the conformance-vector generator, not a user tool. Keep it out of
+# a default `cargo install ldsa-cli` while leaving it buildable from a checkout.
+genvec = []
+
+[dependencies]
+ldsa-core = { version = "0.13.0", path = "../ldsa-core" }

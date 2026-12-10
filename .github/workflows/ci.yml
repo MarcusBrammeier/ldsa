@@ -1,0 +1,81 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Core must stay scalar and single-threaded
+        run: |
+          ! grep -R -n -E 'std::arch|target_feature|is_x86_feature_detected|std::thread' crates/ldsa-core/src
+      - name: Version strings agree
+        run: |
+          set -euo pipefail
+          core=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/ldsa-core/Cargo.toml | head -1)
+          cli=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/ldsa-cli/Cargo.toml | head -1)
+          test "$core" = "$cli"
+          grep -q "Status: $core," README.md
+          grep -q "Status: $core," crates/ldsa-core/README.md
+          grep -q "^# LDSA container — $core$" spec/SPEC.md
+          grep -q "currently ${core%.*}.x" SECURITY.md
+          test -f "docs/RELEASE-NOTES-$core.md"
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Test (release)
+        run: cargo test --release
+      - name: Test (debug, overflow checks)
+        run: cargo test
+      - name: Conformance vector checksums
+        run: |
+          cd tests/vectors
+          sha256sum -c SHA256SUMS
+          cd invalid
+          sha256sum -c SHA256SUMS
+      - name: genvec builds
+        run: cargo build --release -p ldsa-cli --features genvec
+      - name: Docs
+        run: cargo doc --no-deps --workspace
+      - name: Package check
+        run: cargo publish --dry-run -p ldsa-core
+      # `ldsa-cli` packaging is checked after `ldsa-core` is on crates.io:
+      # cargo resolves its version dependency against the registry.
+
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.87
+      # The manifest declares rust-version = "1.87"; without this job an MSRV
+      # regression would only surface for users on the oldest supported toolchain.
+      - name: Check against the declared MSRV
+        run: cargo check --workspace --all-targets
+
+  cross:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test (release)
+        run: cargo test --release
