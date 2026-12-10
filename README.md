@@ -24,15 +24,15 @@
 
 ---
 
-**LDSA** (*Leviathan Delta-Sigma Audio*) is a **lossless 1-bit delta-sigma
-(PDM/DSD) archival container and 64-tap integer FIR codec** for `.dsf` and
-`.dff` at DSD64–DSD512, stereo and multichannel. It preserves the exact 1-bit
-bitstream while adding per-frame CRC-32C isolation, O(1) random seek, and a
-format-agnostic canonical SHA-256 master `HASH` — with **zero external
-dependencies** in the MIT/Apache-2.0 reference core.
+**LDSA** (*Leviathan Delta-Sigma Audio*) is a **lossless 1-bit PDM (DSD) codec
+and archival container** for `.dsf` and `.dff` masters (DSD64–DSD512, stereo and
+multichannel).
 
-> **Status: 0.14.1, wire revision 2.** Pre-1.0 and not yet frozen; every wire
-> change bumps the revision, and revision-1 archives remain readable.
+Raw DSD files have no frame checksums, no seek index, and no canonical audio
+hash. LDSA compresses the untouched 1-bit bitstream with a **64-tap integer FIR
+predictor and range coder**, wraps it in independent CRC-32C frames with O(1)
+seek and a format-agnostic SHA-256 `HASH`, and ships the entire reference core
+and CLI in **zero-dependency Rust** (`MIT OR Apache-2.0`).
 
 | | Measured (`0.14.1` vs WavPack 5.8.1 `-h` · 58.0 GB / 183 files · 6c i5-9500) |
 |---|---|
@@ -41,6 +41,9 @@ dependencies** in the MIT/Apache-2.0 reference core.
 | **Determinism** | **Bit-for-bit identical** output across scalar, 1-thread, and N-thread SIMD (same SHA-256) |
 | **Memory & Integrity** | **15–20 MB peak RSS** (`40.9 MB` verify) · **183/183** verified (incl. non-zero-padded DSF tails where `wavpack -v` aborts) |
 | **Core & Assurance** | **0 external crates** · 115 core/CLI tests (+18 in `ldsa-fast`) · **33 pinned vector/hostile fixtures** · 6 `cargo-fuzz` targets |
+
+> **Status: 0.14.1, wire revision 2.** Pre-1.0 and not yet frozen; every wire
+> change bumps the revision, and revision-1 archives remain readable.
 
 ---
 
@@ -99,6 +102,12 @@ an Intel i5-9500 (6c/6t, Linux 7.0.14), `ldsa`/`ldsa-fast` `0.14.1` vs WavPack
 <p align="center">
   <img src="docs/assets/density.png" alt="Compression Density — LDSA vs WavPack -h across DSD64, DSD128, 6ch, and the public set" width="100%">
 </p>
+
+**Why the density crossover happens:** LDSA's 64-tap linear FIR predictor sees
+6.4× deeper history than WavPack `-h`'s 10-bit Markov table — cutting DSD64/SACD
+files by **5.69%** overall (and up to **20–38%** on loud, spectrally dense
+material). On quiet passages and DSD256-heavy material, where short idle bit
+patterns dominate, WavPack's exact 10-bit lookup edges ahead by **1.0–2.7%**.
 
 Full tables, 1-thread decode numbers, methodology, caveats, and the 10-file
 public corpus (with source URLs and SHA-256 hashes) are in
