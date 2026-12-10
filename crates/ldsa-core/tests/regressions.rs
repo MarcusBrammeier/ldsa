@@ -744,3 +744,50 @@ fn parse_dsf_rejects_a_metadata_offset_at_eof() {
 fn superblock_crc_rejects_a_short_slice() {
     let _ = format::superblock_crc(&[0u8; 63]);
 }
+
+/// A legal short capture is one padded DSF block holding only 512 bytes of
+/// audio per channel. `finish` must require the bytes owed, not the whole
+/// padded block, or every archive built from a <4096-byte frame is unreadable.
+#[test]
+fn ds_writer_accepts_a_short_capture() {
+    let p = temp_path("shortcap.dsf");
+    let mut w =
+        ldsa_core::dsf::DsfWriter::create(p.to_str().unwrap(), 2_822_400, 2, 0, 4096, 2, &[])
+            .unwrap();
+    w.push_frame(&[vec![0x69; 512], vec![0x69; 512]]).unwrap();
+    w.finish().expect("a 512-byte capture is legal");
+    let d = ldsa_core::dsf::read_dsf(p.to_str().unwrap()).expect("re-read");
+    assert_eq!(d.bits_per_channel, 4096, "declared length is the capture");
+    // DSF stores whole 4 KiB blocks; only the first 512 bytes carry audio.
+    assert_eq!(d.planar[0].len(), 4096);
+    assert!(d.planar[0][..512].iter().all(|&b| b == 0x69));
+    assert!(d.planar[0][512..].iter().all(|&b| b == 0));
+    let _ = std::fs::remove_file(&p);
+}
+
+/// The same case through a full archive: from_planar -> encode_fir -> unpack.
+#[test]
+fn short_capture_round_trips_through_the_container() {
+    let p = temp_path("shortcap.ldsa");
+    let dsf = ldsa_core::dsf::Dsf {
+        rate: 2_822_400,
+        channels: 2,
+        channel_type: 2,
+        bit_order: 0,
+        bits_per_channel: 4096,
+        planar: vec![vec![0x69; 512]; 2],
+    };
+    let c = ldsa_core::dsf::from_dsf(&dsf, 512);
+    let bytes = format::encode_fir(&c, false, false);
+    std::fs::write(&p, &bytes).unwrap();
+    let back = format::decode(&bytes).expect("decode");
+    assert_eq!(back.sb.total_bits_per_channel, 4096);
+    let out = temp_path("shortcap-back.dsf");
+    ldsa_core::dsf::write_dsf(out.to_str().unwrap(), &dsf).expect("write");
+    let d = ldsa_core::dsf::read_dsf(out.to_str().unwrap()).expect("read");
+    assert_eq!(d.bits_per_channel, 4096);
+    assert_eq!(d.planar[0].len(), 4096);
+    assert!(d.planar[0][..512].iter().all(|&b| b == 0x69));
+    let _ = std::fs::remove_file(&p);
+    let _ = std::fs::remove_file(&out);
+}

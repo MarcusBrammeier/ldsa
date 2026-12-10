@@ -1,6 +1,6 @@
 [package]
 name = "ldsa-cli"
-version = "0.13.0"
+version = "0.13.1"
 edition = "2021"
 rust-version = "1.87"
 description = "Reference command line for the LDSA container"
@@ -26,4 +26,4 @@ required-features = ["genvec"]
 genvec = []
 
 [dependencies]
-ldsa-core = { version = "0.13.0", path = "../ldsa-core" }
+ldsa-core = { version = "0.13.1", path = "../ldsa-core" }

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.13.1 — 2026-12-10
+
+Wire revision unchanged. Fixes one regression from 0.12.1 and the audit findings
+on 0.13.0.
+
+- **`DsfWriter::finish` accepts short captures again.** The 0.12.1 short-stream
+  guard compared buffered bytes against the full padded 4 KiB block instead of
+  the audio bytes still owed, so any archive built from a frame smaller than a
+  DSF block (for example a 512-byte capture through `from_planar`) failed to
+  unpack. The requirement is now `bits.div_ceil(8)` minus the bytes already
+  written, with saturating arithmetic. Covered by two regression tests, one at
+  the writer and one through `from_dsf` → `encode_fir` → decode.
+- `ldsa audit` prints the ok-frame count with `saturating_sub`, so a
+  reader-level failure can never underflow the display.
+- Removed the unreachable `--threads` branches left in the `convert` and `pack`
+  arms after 0.13.0 made the flag an unknown option.
+- Docs: `TESTING.md` count (113 passed, 1 ignored), `ARCHITECTURE.md` names
+  `format::validate` and describes the threaded reader and `stream.rs`; README
+  wording no longer calls `ldsa-fast` only an encoder.
+
 ## 0.13.0 — 2026-12-10
 
 Wire revision unchanged. This release moves threaded decode to the accelerated

@@ -12,7 +12,7 @@ below are the 0.9.0 full-corpus sweep. A 0.10.0 parity/throughput check on a
 16.78 MB fixture is in the v0.10.0 independent audit report.
 
 The reproducible sweep is `benchmarks/sweep.sh` (see `benchmarks/README.md`).
-0.13.0 has not been re-swept; the corpus has no DSD256/DSD512 material and this
+0.13.1 has not been re-swept; the corpus has no DSD256/DSD512 material and this
 host is x86-64, so those rows are absent rather than estimated.
 
 One source is truncated: its DSF header declares 244,326,492 B of data and the

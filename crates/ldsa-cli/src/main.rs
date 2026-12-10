@@ -210,7 +210,11 @@ fn audit(path: &str, strict_signal: bool) {
         sb.channels, sb.sample_rate_hz, rep.frames, sb.payload_bytes
     );
     let bad = rep.bad as usize;
-    println!("  frames     {} ok, {} bad", rep.frames as usize - bad, bad);
+    println!(
+        "  frames     {} ok, {} bad",
+        (rep.frames as usize).saturating_sub(bad),
+        bad
+    );
 
     let mut hash_ok = true;
     if bad == 0 {
@@ -608,9 +612,6 @@ fn main() {
             let Some(inp) = positional.first() else {
                 usage()
             };
-            if args.iter().any(|a| a == "--threads") {
-                fail("--threads is not supported by `convert` (unpack/audit only)");
-            }
             let out = positional.get(1).map(|s| s.to_string()).unwrap_or_else(|| {
                 Path::new(inp.as_str())
                     .with_extension("ldsa")
@@ -623,11 +624,6 @@ fn main() {
             let (Some(inp), Some(out)) = (positional.first(), positional.get(1)) else {
                 usage()
             };
-            // `pack` is single-threaded by construction (`ldsa-core` forbids
-            // `std::thread`), so accepting `--threads N` silently ignored it.
-            if args.iter().any(|a| a == "--threads") {
-                fail("--threads is not supported by `pack` (convert/unpack/audit only)");
-            }
             if args.iter().any(|a| a == "--raw") {
                 convert(inp, out, frame_bytes(&args)).unwrap_or_else(|e| fail(e));
             } else {

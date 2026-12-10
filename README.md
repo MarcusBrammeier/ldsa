@@ -9,14 +9,14 @@ A container and reference codec for **1-bit delta-sigma audio**. LDSA frames a
 **DSD bitstream** so it can be verified, indexed, edited and re-wrapped without
 re-encoding the audio. It is not a PCM format and it is not a player.
 
-**Status: 0.13.0, wire revision 2.** Revision 2 widens the superblock CRC to
+**Status: 0.13.1, wire revision 2.** Revision 2 widens the superblock CRC to
 cover bytes 60..64 and widens 64 KiB FIR channel lengths from u16 to u32;
 readers still accept revision 1 files, including the real 64 KiB rev-1 fixture,
 and verify them with the span they were written with. It
 is measured on real DSD material and pinned by committed conformance vectors;
 the format is not frozen, and every wire change bumps the revision. Conformance
 vectors are in `tests/vectors`; the scalar reference implementation in this
-repository is the implementation that ships with 0.13.0.
+repository is the implementation that ships with 0.13.1.
 
 > This repository starts at 0.13.0. History, tags and release artifacts for
 > 0.11.x–0.12.x are preserved in the archived
@@ -33,7 +33,7 @@ repository is the implementation that ships with 0.13.0.
 | lossless re-wrap | yes | yes | yes | yes |
 
 LDSA is not a smaller DSD codec by itself: it is a frame/verification/index
-layer over the 1-bit stream. `ldsa-fast` is the optional accelerated encoder;
+layer over the 1-bit stream. `ldsa-fast` is the optional accelerated encoder and threaded reader;
 its output is byte-identical to the scalar core.
 
 ## 1.0 checklist
@@ -63,7 +63,7 @@ its output is byte-identical to the scalar core.
   parsers, seeded with the vectors.
 - `docs/` — architecture, testing, release notes and the benchmark method.
 
-An accelerated encoder is published separately as
+An accelerated encoder and threaded reader is published separately as
 [`ldsa-fast`](https://github.com/MarcusBrammeier/ldsa-fast) (GPL-3.0-only,
 with a commercial option for closed-source embedding). It is not part of this
 repository; the core here is the reference implementation and defines the bytes.

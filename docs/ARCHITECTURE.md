@@ -17,7 +17,7 @@ Responsible for turning bytes into `Superblock` and `Frame` values. It owns:
 - `decode_header` and the single strict `validate_superblock_fields` gate;
 - `verify_footer` (whole-stream CRC-64, archival paths only);
 - `encode_core` and the rule that writer flags are derived from the output;
-- `Container::validate`, which refuses a model before it can write an unwalkable
+- `format::validate`, which refuses a model before it can write an unwalkable
   body;
 - `read_extension` / `parse_extension` / `Priors`.
 
@@ -55,9 +55,12 @@ superblock and frames with `PAYLOAD_CODEC` clear. `ldsa convert` and `ldsa pack
 --raw` produce it, so an archival workflow keeps the framing, per-frame CRC and
 canonical `HASH` without the range coder.
 
-The separate `ldsa-fast` crate sits on top and adds nothing to the wire: AVX2 and NEON FIR kernels
-and a parallel streaming writer that assemble frames through
-`format::frame_image`, so they write the same bytes as the scalar path. It is
+The separate `ldsa-fast` crate sits on top and adds nothing to the wire: AVX2
+and NEON FIR kernels, a parallel streaming writer, and the threaded
+`audit`/`unpack` reader that used to live here. Encoder frames are assembled
+through `format::frame_image`, so they write the same bytes as the scalar path;
+the reader shares `stream::plan_file` and `frame::decode_frame_image_into` with
+this crate. It is
 GPL-3.0-only and separate from the core precisely so the core never inherits
 that licence.
 

@@ -553,12 +553,19 @@ impl DsfWriter {
     }
 
     pub fn finish(mut self) -> Result<(), String> {
-        // Every block still owed must already be buffered. `write_block` would
-        // otherwise fill a short carry with zeros, silently inventing audio for
-        // a stream that ended early.
-        let need = (self.blocks_expected - self.blocks_written)
-            .checked_mul(self.block as u64)
-            .ok_or("DSF writer length overflows")?;
+        // Every byte of audio still owed must already be buffered. `write_block`
+        // would otherwise fill a short carry with zeros, silently inventing
+        // audio for a stream that ended early.
+        //
+        // The requirement is the remaining *audio* bytes, not the remaining
+        // padded block capacity: a 512-byte capture is one 4 KiB DSF block, and
+        // only 512 bytes of it carry audio. Both terms are clamped because
+        // `push_frame` may already have flushed the final block (a 4096-byte
+        // frame carrying a 1000-bit tail).
+        let need = self
+            .bits
+            .div_ceil(8)
+            .saturating_sub(self.blocks_written.saturating_mul(self.block as u64));
         for (c, carry) in self.carry.iter().enumerate() {
             if (carry.len() as u64) < need {
                 return Err(format!(
