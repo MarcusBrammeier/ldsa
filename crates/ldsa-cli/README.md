@@ -1,28 +1,27 @@
 # ldsa-cli
 
 The `ldsa` command for the **LDSA** container: `info`, `audit`, `convert`,
-`pack`, `unpack`. Dependency-free, scalar, and byte-identical to the reference
-core.
+`pack`, `unpack`. Dependency-free, scalar, single-threaded, and byte-identical
+to the reference core.
 
 ```sh
 cargo install ldsa-cli
 ldsa info   file.ldsa
-ldsa audit  file.ldsa --threads 6
+ldsa audit  file.ldsa
 ldsa pack   input.dsf output.ldsa
-ldsa unpack output.ldsa back.dsf --threads 6
-ldsa unpack output.ldsa back.dff --dff --threads 6
+ldsa unpack output.ldsa back.dsf
+ldsa unpack output.ldsa back.dff --dff
 ```
 
-`audit` and `unpack` decode frames on N workers and feed one ordered consumer:
-the canonical `HASH` for audit, the DSF writer for unpack. The output and the
-verdict are identical to a single-threaded run; `--threads 1` forces that path.
-On a 6-vCPU host a 895 MB container audits and unpacks about 5.5x faster than
-the old whole-file implementation.
+`audit` and `unpack` walk frames through the core's `FrameReader`; `audit`
+feeds the canonical `HASH`, and `unpack` writes the source container. There is
+no `--threads` option in this permissive CLI: the threaded reader lives in the
+separate GPL-3.0 `ldsa-fast` product, and produces the same output and verdict.
 
-`unpack --dff` uses the same ordered pipeline and a streaming DSDIFF writer
-(`ldsa_core::dff::DffWriter`), so a large archive is never rebuilt as one
-in-memory `.dff`. `convert` writes the canonical `HASH` of the source master;
-`pack` writes the FIR-coded container and verifies its `HASH` before rename.
+`unpack --dff` uses a streaming DSDIFF writer (`ldsa_core::dff::DffWriter`), so
+a large archive is never rebuilt as one in-memory `.dff`. `convert` writes the
+canonical `HASH` of the source master; `pack` writes the FIR-coded container and
+verifies its `HASH` before rename.
 
 `cargo install ldsa-cli` installs the `ldsa` binary. A second binary, `genvec`,
 regenerates the conformance vectors from a source DSF; it is part of the format's
@@ -35,9 +34,11 @@ cargo run -p ldsa-cli --features genvec --bin genvec -- <out-dir>
 
 Licensed **MIT OR Apache-2.0**.
 
-The fast encoder is the separate `ldsa-fast` binary (GPL-3.0-only): same bytes,
-faster encoder. Benchmark results are not published; measure on your own host
-with the harness in `benchmarks/`.
+The fast encoder and threaded reader are the separate `ldsa-fast` binary
+(GPL-3.0-only, commercial option): same bytes, faster encode and decode. The
+sanitized reference benchmark and method are in
+<https://github.com/MarcusBrammeier/ldsa/blob/main/docs/BENCHMARKS.md>; run the
+harness in `benchmarks/` for local numbers.
 
 - Specification, vectors and benchmarks:
   <https://github.com/MarcusBrammeier/ldsa>

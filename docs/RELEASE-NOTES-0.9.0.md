@@ -39,9 +39,7 @@ and `tests/vectors` so a download can audit a conformance file without cloning.
 
 ## Measured
 
-Benchmark results are no longer published in this repository; they go stale
-with host, corpus and tool versions. Reproduce them with the benchmark harness
-on your own machine.
+Benchmark results and method are in `docs/BENCHMARKS.md`.
 
 ## Scope and caveats
 

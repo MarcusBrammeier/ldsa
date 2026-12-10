@@ -30,8 +30,9 @@ The release spans two repositories and three crates. Publish in this order:
   copy the text; edit the core file only.
 - `licenses/ldsa-core/README.md` deliberately has no version number, so a bump
   cannot leave it stale.
-- The aggregate benchmark table is duplicated in `ldsa-fast/docs/BENCHMARKS.md`.
-  Update both together; they intentionally differ only in the explanatory note.
+- The canonical reference benchmark lives in `ldsa/docs/BENCHMARKS.md`;
+  `ldsa-fast/docs/BENCHMARKS.md` points to it. Do not duplicate results in the
+  accelerated repository.
 
 ## Publish
 

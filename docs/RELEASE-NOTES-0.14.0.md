@@ -33,6 +33,6 @@ regenerated against v3.
 
 ## Benchmarks
 
-Results are no longer published in the repository; they go stale with host,
-corpus and tool versions. `benchmarks/sweep.sh` and `docs/BENCHMARKS.md`
-document how to reproduce them.
+The sanitized reference run and method are in `docs/BENCHMARKS.md`; the corpus
+is private, so only aggregate results are published. `benchmarks/sweep.sh`
+reproduces the sweep on a local corpus.

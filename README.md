@@ -40,7 +40,8 @@ its output is byte-identical to the scalar core.
   tails and hostile fixtures.
 - [x] Revision-1 compatibility corpus.
 - [x] Standalone k=8, `HASH`, `PRIO` v2, non-zero layout and FIR tag 1 vectors.
-- [ ] Run the benchmark sweep on ARM64 and on DSD256/DSD512 material.
+- [x] DSD256 reference-corpus benchmark (10 files).
+- [ ] Run the benchmark sweep on ARM64 and on DSD512 material.
 - [x] Publish binaries for Linux (x86_64 gnu/musl, ARM64), macOS (arm64/x86_64)
   and Windows x86_64 from the tag-triggered release workflow.
 
@@ -57,7 +58,7 @@ its output is byte-identical to the scalar core.
   source and an LDSAM golden vector.
 - `fuzz/` — four `cargo-fuzz` targets over the container, DSF, DSDIFF and LDSAM
   parsers, seeded with the vectors.
-- `docs/` — architecture, testing, release notes and the benchmark method.
+- `docs/` — architecture, testing, release notes and the benchmark reference run.
 
 An accelerated encoder and threaded reader is published separately as
 [`ldsa-fast`](https://github.com/MarcusBrammeier/ldsa-fast) (GPL-3.0-only,
@@ -126,9 +127,10 @@ and keeps the framing, per-frame CRC and canonical `HASH`.
 
 ## Benchmarks
 
-Benchmark results are not published here: they depend on the host, corpus and
-tool versions, and go stale quickly. `benchmarks/sweep.sh` reproduces the sweep
-on a local corpus; `docs/BENCHMARKS.md` documents the method and its caveats.
+A sanitized reference run (aggregate density, throughput and integrity; no
+per-file corpus names) is in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md). The
+corpus is private, so per-file results are withheld. `benchmarks/sweep.sh`
+reproduces the sweep on a local corpus; see `benchmarks/README.md`.
 
 `EncodeConfig` in `ldsa_core::format` is the public tuning surface:
 `probs_stride` and `empirical_sigma` are the useful knobs; `batch_cap` bounds a

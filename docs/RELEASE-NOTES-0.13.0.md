@@ -36,9 +36,7 @@ uses `FrameReader` one frame at a time; the accelerated reader runs the same
 
 ## Measured
 
-Benchmark results are no longer published in this repository; they go stale
-with host, corpus and tool versions. Reproduce them with the benchmark harness
-on your own machine.
+Benchmark results and method are in `docs/BENCHMARKS.md`.
 
 ## Compatibility
 

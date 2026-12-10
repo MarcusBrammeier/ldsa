@@ -36,8 +36,8 @@ clean-up.
 - **Extension block cap:** removed a redundant `FOOTER_LEN` allowance from the
   reader; frame spans use checked arithmetic.
 - `.gitattributes` keeps `tests/vectors` byte-exact on Windows checkouts.
-- **Benchmark results are no longer published** in the repository; the harness
-  and method remain in `benchmarks/` and `docs/BENCHMARKS.md`.
+- The sanitized reference benchmark is in `docs/BENCHMARKS.md`; per-file
+  corpus data stays private.
 
 ## 0.13.1 — 2026-12-10
 
@@ -74,8 +74,7 @@ tier, so the permissive CLI is single-threaded end to end.
   and threaded readers accept and reject exactly the same files.
 - `ldsa_core::stream::frame_span` is public: offset/length of a frame under a
   validated layout.
-- Decode throughput measurements are not published; run the benchmark harness
-  locally.
+- Reference benchmark results and method are in `docs/BENCHMARKS.md`.
 
 ## 0.12.1 — 2026-12-10
 
