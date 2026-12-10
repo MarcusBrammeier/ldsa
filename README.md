@@ -37,7 +37,7 @@ and CLI in **zero-dependency Rust** (`MIT OR Apache-2.0`).
 | | Measured (`0.14.1` vs WavPack 5.8.1 `-h` · 58.0 GB / 183 files · 6c i5-9500) |
 |---|---|
 | **Throughput (6t)** | **1.56× encode** (`63.6` vs `40.7 MB/s`) · **1.52× verify** · **1.39× audit** · **1.44× unpack** (`69.7 MB/s`) |
-| **Density** | **−5.69% smaller on DSD64/SACD** (88 tracks, 627 MB saved) · **−1.34% overall** · DSD128 `+0.98%`, public 10-file set `+2.67%` |
+| **Density** | **−5.69% smaller on DSD64/SACD** (88 tracks, 627 MB saved) · **−1.34% overall** · DSD128 `+0.98%`; on the public 10-file set WavPack is **2.60% smaller** |
 | **Determinism** | **Bit-for-bit identical** output across scalar, 1-thread, and N-thread SIMD (same SHA-256) |
 | **Memory & Integrity** | **15–20 MB peak RSS** (`40.9 MB` verify) · **183/183** verified (incl. non-zero-padded DSF tails where `wavpack -v` aborts) |
 | **Core & Assurance** | **0 external crates** · 115 core/CLI tests (+18 in `ldsa-fast`) · **33 pinned vector/hostile fixtures** · 6 `cargo-fuzz` targets |
@@ -103,11 +103,12 @@ an Intel i5-9500 (6c/6t, Linux 7.0.14), `ldsa`/`ldsa-fast` `0.14.1` vs WavPack
   <img src="docs/assets/density.png" alt="Compression Density — LDSA vs WavPack -h across DSD64, DSD128, 6ch, and the public set" width="100%">
 </p>
 
-**Why the density crossover happens:** LDSA's 64-tap linear FIR predictor sees
-6.4× deeper history than WavPack `-h`'s 10-bit Markov table — cutting DSD64/SACD
-files by **5.69%** overall (and up to **20–38%** on loud, spectrally dense
-material). On quiet passages and DSD256-heavy material, where short idle bit
-patterns dominate, WavPack's exact 10-bit lookup edges ahead by **1.0–2.7%**.
+**Why the density crossover happens:** LDSA's 64-tap linear FIR predictor
+models longer bit history than WavPack `-h`'s short-history DSD context — cutting
+DSD64/SACD files by **5.69%** overall (and up to **20–38%** on loud, spectrally
+dense material). On quiet passages and DSD256-heavy material, where short
+repeating patterns dominate, WavPack's lower-order context edges ahead by
+**1.0–2.7%**.
 
 Full tables, 1-thread decode numbers, methodology, caveats, and the 10-file
 public corpus (with source URLs and SHA-256 hashes) are in
