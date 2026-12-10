@@ -1,4 +1,4 @@
-# LDSA container — 0.13.1
+# LDSA container — 0.14.0
 
 **Status: 0.13.1 (2026-12-10). Wire revision 2.** Revision 1 was the first
 public wire revision. Revision 2 widens the superblock CRC to cover bytes
@@ -484,7 +484,7 @@ Header (68 bytes):
 
 ```
 0..4    magic "LDSM"
-4..6    version u16 = 2 (version 1 sidecars remain readable)
+4..6    version u16 = 3 (versions 1 and 2 remain readable)
 6..8    flags u16 = 0
 8..12   header_len u32 = 68
 12..16  chunk_count u32
@@ -495,13 +495,17 @@ Header (68 bytes):
 61..64  reserved[3] = 0
 64..68  CRC-32C over [0..64]
 chunk[chunk_count]             fourcc[4], u64 len, u32 body_crc32c, payload
-                               (version 2; version 1 chunks omit the CRC)
+                               (version 3; version 2 covers the payload only;
+                               version 1 chunks omit the CRC)
 ```
 
-Version 2 adds the per-chunk CRC-32C. Version 1 sidecars carry no chunk CRC
-and remain readable; writers emit version 2. The header CRC is unchanged. A
-chunk CRC mismatch is an error, never a skipped chunk. Chunk bodies are
-otherwise bounded and de-duplicated exactly as in version 1.
+Version 2 added a per-chunk CRC-32C over the chunk payload. Version 3 widens
+that CRC to cover the chunk header as well — `fourcc[4] || len_le[8] ||
+payload[len]` — so a flipped fourcc or length cannot silently rename, truncate
+or hide a chunk. Version 1 sidecars carry no chunk CRC and remain readable, as
+do version 2 sidecars with their payload-only CRC; writers emit version 3. The
+header CRC is unchanged. A chunk CRC mismatch is an error, never a skipped
+chunk. Chunk bodies are otherwise bounded and de-duplicated as before.
 
 The sidecar is stale, not corrupt, when the target's canonical hash or bit count
 does not match. A player MAY use an `LDSAM` when present and MUST ignore it when

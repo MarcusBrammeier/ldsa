@@ -4,11 +4,11 @@ version = 4
 
 [[package]]
 name = "ldsa-cli"
-version = "0.13.1"
+version = "0.14.0"
 dependencies = [
  "ldsa-core",
 ]
 
 [[package]]
 name = "ldsa-core"
-version = "0.13.1"
+version = "0.14.0"

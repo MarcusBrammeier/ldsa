@@ -12,9 +12,11 @@
 use crate::format::crc32c;
 
 pub const LDSAM_HEADER_LEN: usize = 68;
-pub const LDSAM_VERSION: u16 = 2;
-/// Version 1 chunks have no body CRC. Readers still accept them; writers emit
-/// version 2 with a per-chunk CRC-32C.
+/// Version 3 covers the chunk header (fourcc + length) in the per-chunk CRC.
+/// Readers still accept version 2 (payload-only CRC) and version 1 (no chunk
+/// CRC); writers emit version 3.
+pub const LDSAM_VERSION: u16 = 3;
+pub const LDSAM_VERSION_V2: u16 = 2;
 pub const LDSAM_VERSION_LEGACY: u16 = 1;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,9 +66,13 @@ impl Ldsam {
         let crc = crc32c(&out[..64]);
         out[64..68].copy_from_slice(&crc.to_le_bytes());
         for (fourcc, body) in &self.chunks {
+            let len = (body.len() as u64).to_le_bytes();
             out.extend_from_slice(fourcc);
-            out.extend_from_slice(&(body.len() as u64).to_le_bytes());
-            out.extend_from_slice(&crc32c(body).to_le_bytes());
+            out.extend_from_slice(&len);
+            let mut state = crate::format::crc32c_update(0xFFFF_FFFF, fourcc);
+            state = crate::format::crc32c_update(state, &len);
+            state = crate::format::crc32c_update(state, body);
+            out.extend_from_slice(&(!state).to_le_bytes());
             out.extend_from_slice(body);
         }
         out
@@ -77,10 +83,13 @@ impl Ldsam {
             return Err("not an LDSAM sidecar".into());
         }
         let version = u16::from_le_bytes([bytes[4], bytes[5]]);
-        if version != LDSAM_VERSION && version != LDSAM_VERSION_LEGACY {
+        if version != LDSAM_VERSION
+            && version != LDSAM_VERSION_V2
+            && version != LDSAM_VERSION_LEGACY
+        {
             return Err(format!("LDSAM version {version} is not supported"));
         }
-        let chunk_crc = version >= 2;
+        let chunk_crc = version >= LDSAM_VERSION_V2;
         let flags = u16::from_le_bytes([bytes[6], bytes[7]]);
         if flags != 0 {
             return Err(format!("LDSAM flags {flags} are not supported"));
@@ -145,7 +154,16 @@ impl Ldsam {
                 ));
             }
             if let Some(want) = wanted_chunk_crc {
-                if crc32c(&bytes[start..end]) != want {
+                let got = if version >= LDSAM_VERSION {
+                    // Cover fourcc + len + payload, excluding the CRC field.
+                    let mut state =
+                        crate::format::crc32c_update(0xFFFF_FFFF, &bytes[pos..pos + 12]);
+                    state = crate::format::crc32c_update(state, &bytes[start..end]);
+                    !state
+                } else {
+                    crc32c(&bytes[start..end])
+                };
+                if got != want {
                     return Err(format!(
                         "LDSAM chunk {} CRC mismatch",
                         String::from_utf8_lossy(&fourcc)
@@ -201,15 +219,51 @@ mod tests {
         let mut l = Ldsam::new([1u8; 32], 1, 1, 2);
         l.push_chunk(*b"TAGS", b"a".to_vec());
         let mut bytes = l.to_bytes();
-        // Append a duplicate TAGS chunk (version 2 framing) and fix the count.
+        // Append a duplicate TAGS chunk (version 3 framing) and fix the count.
+        let len = 1u64.to_le_bytes();
         bytes.extend_from_slice(b"TAGS");
-        bytes.extend_from_slice(&1u64.to_le_bytes());
-        bytes.extend_from_slice(&crc32c(b"b").to_le_bytes());
+        bytes.extend_from_slice(&len);
+        let mut state = crate::format::crc32c_update(0xFFFF_FFFF, b"TAGS");
+        state = crate::format::crc32c_update(state, &len);
+        state = crate::format::crc32c_update(state, b"b");
+        bytes.extend_from_slice(&(!state).to_le_bytes());
         bytes.push(b'b');
         bytes[12..16].copy_from_slice(&2u32.to_le_bytes());
         let crc = crc32c(&bytes[..64]);
         bytes[64..68].copy_from_slice(&crc.to_le_bytes());
         assert!(Ldsam::parse(&bytes).unwrap_err().contains("duplicate"));
+    }
+
+    #[test]
+    fn detects_a_flipped_fourcc() {
+        let mut l = Ldsam::new([2u8; 32], 1, 2_822_400, 2);
+        l.push_chunk(*b"PROC", br#"{"gain_db":-3.0}"#.to_vec());
+        let mut bytes = l.to_bytes();
+        let at = LDSAM_HEADER_LEN;
+        bytes[at] = b'N';
+        let e = Ldsam::parse(&bytes).unwrap_err();
+        assert!(e.contains("CRC mismatch"), "got: {e}");
+    }
+
+    #[test]
+    fn reads_a_version_two_sidecar_with_a_body_only_crc() {
+        let mut b = vec![0u8; LDSAM_HEADER_LEN];
+        b[0..4].copy_from_slice(b"LDSM");
+        b[4..6].copy_from_slice(&LDSAM_VERSION_V2.to_le_bytes());
+        b[8..12].copy_from_slice(&(LDSAM_HEADER_LEN as u32).to_le_bytes());
+        b[12..16].copy_from_slice(&1u32.to_le_bytes());
+        b[16..48].copy_from_slice(&[3u8; 32]);
+        b[48..56].copy_from_slice(&100u64.to_le_bytes());
+        b[56..60].copy_from_slice(&2_822_400u32.to_le_bytes());
+        b[60] = 2;
+        let crc = crc32c(&b[..64]);
+        b[64..68].copy_from_slice(&crc.to_le_bytes());
+        b.extend_from_slice(b"TAGS");
+        b.extend_from_slice(&3u64.to_le_bytes());
+        b.extend_from_slice(&crc32c(b"old").to_le_bytes());
+        b.extend_from_slice(b"old");
+        let l = Ldsam::parse(&b).expect("version 2 sidecar");
+        assert_eq!(l.chunk(b"TAGS"), Some(&b"old"[..]));
     }
 
     #[test]

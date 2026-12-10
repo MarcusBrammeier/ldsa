@@ -32,14 +32,21 @@ fn fail(msg: impl AsRef<str>) -> ! {
     exit(1);
 }
 
+/// Usage errors (unknown flags, wrong arity) exit 2, matching `ldsa-fast` and
+/// the documented convention: 0 clean, 1 damaged, 2 unreadable/usage.
+fn usage_fail(msg: impl AsRef<str>) -> ! {
+    eprintln!("ldsa: {}", msg.as_ref());
+    exit(2);
+}
+
 /// Confirm the archive we just wrote describes the audio we meant to write.
 ///
 /// `ldsa pack` printed "verified" for `.dff` sources without reading anything
 /// back, so a badly written archive still reported success. Decoding the whole
-/// file to check it costs more than the encode itself on a DSDIFF source — the
-/// archive is already in memory, and a re-read plus decode added 61% to this
-/// path in measurement — so this compares the `HASH` chunk against the digest
-/// of the source container instead.
+/// file to check it costs more than the encode itself on a DSDIFF source, and
+/// DSDIFF is streamed rather than held in memory, so a re-read plus decode is
+/// not free; this compares the `HASH` chunk against the digest of the source
+/// container instead.
 ///
 /// That is exactly the check the old code was missing: padding counted as
 /// audio, or a recorded bit count that disagrees with the master, both change
@@ -63,7 +70,7 @@ fn opt(args: &[String], name: &str) -> Option<String> {
         Some(v) => Some(v.clone()),
         // A trailing value-taking flag used to fall through to the default,
         // so `--frame-bytes` with no value silently wrote 64 KiB frames.
-        None => fail(format!("{name} requires a value")),
+        None => usage_fail(format!("{name} requires a value")),
     }
 }
 
@@ -102,7 +109,9 @@ fn hash_of_file(f: &mut std::fs::File, len: u64, sb: &format::Superblock) -> Opt
         return None;
     }
     let area_len = end - ext_at;
-    if area_len > (16 << 20) + 4096 {
+    // The block starts with the 12-byte EXTB header; EXT_MAX bounds the chunk
+    // area alone. Capping at EXT_MAX would reject the top 12 valid sizes.
+    if area_len > 12 + format::EXT_MAX as u64 {
         return None;
     }
     let mut block = vec![0u8; usize::try_from(area_len).ok()?];
@@ -592,12 +601,53 @@ fn main() {
             "--help" | "-h" => usage(),
             // An unrecognised option used to be dropped, so a typo silently
             // changed what the command did.
-            a if a.starts_with('-') => fail(format!("unknown option {a}")),
+            a if a.starts_with('-') => usage_fail(format!("unknown option {a}")),
             _ => {
                 positional.push(&args[i]);
                 i += 1;
             }
         }
+    }
+    // Flags are parsed globally above; reject the ones this subcommand does not
+    // own so `ldsa audit --raw --dff` cannot look like it did something.
+    let allowed: &[&str] = match cmd {
+        "info" => &["--json"],
+        "audit" => &["--strict-signal"],
+        "convert" => &["--frame-bytes"],
+        "pack" => &["--frame-bytes", "--stride", "--raw"],
+        "unpack" => &["--dff"],
+        _ => usage(),
+    };
+    let mut i = 1;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if a.starts_with('-') {
+            if !allowed.contains(&a) {
+                usage_fail(format!("ldsa {cmd} does not accept {a}"));
+            }
+            i += if a == "--stride" || a == "--frame-bytes" {
+                2
+            } else {
+                1
+            };
+        } else {
+            i += 1;
+        }
+    }
+    // `ldsa audit *.ldsa` used to audit the first file and exit 0, which reads
+    // as "the whole album passed". Each subcommand now states its arity.
+    let (min, max) = match cmd {
+        "info" | "audit" => (1, 1),
+        "convert" => (1, 2),
+        "pack" | "unpack" => (2, 2),
+        _ => usage(),
+    };
+    if positional.len() < min || positional.len() > max {
+        usage_fail(format!(
+            "ldsa {cmd} accepts {min}{} file argument(s), got {} (extra arguments are not ignored)",
+            if min == max { "" } else { "..=" },
+            positional.len()
+        ));
     }
     match cmd {
         "info" => {

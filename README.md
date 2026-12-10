@@ -9,14 +9,14 @@ A container and reference codec for **1-bit delta-sigma audio**. LDSA frames a
 **DSD bitstream** so it can be verified, indexed, edited and re-wrapped without
 re-encoding the audio. It is not a PCM format and it is not a player.
 
-**Status: 0.13.1, wire revision 2.** Revision 2 widens the superblock CRC to
+**Status: 0.14.0, wire revision 2.** Revision 2 widens the superblock CRC to
 cover bytes 60..64 and widens 64 KiB FIR channel lengths from u16 to u32;
 readers still accept revision 1 files, including the real 64 KiB rev-1 fixture,
 and verify them with the span they were written with. It
 is measured on real DSD material and pinned by committed conformance vectors;
 the format is not frozen, and every wire change bumps the revision. Conformance
 vectors are in `tests/vectors`; the scalar reference implementation in this
-repository is the implementation that ships with 0.13.1.
+repository is the implementation that ships with 0.14.0.
 
 ## Why LDSA?
 

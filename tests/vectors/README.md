@@ -37,8 +37,8 @@ standalone k=8 body) all decode to `base.dsf`.
 `base.dsf` is a two-value (`0x00` / `0xff`) framing fixture, not a bit-order
 stress test; `pattern.dsf` is the non-palindromic companion for that. The
 regression suite also exercises `bit_order = 0` with xorshift noise across RAW,
-k=8 and FIR. `base.ldsam` is LDSAM version 2, so each chunk carries its own
-CRC-32C.
+k=8 and FIR. `base.ldsam` is LDSAM version 3, so each chunk's CRC-32C covers
+its fourcc, length and payload.
 
 `crates/ldsa-core/tests/fixtures/rev1-fir-64k.ldsa` is a real v0.9.0 one-frame
 65,536-byte FIR archive. It lives outside this directory because it is not

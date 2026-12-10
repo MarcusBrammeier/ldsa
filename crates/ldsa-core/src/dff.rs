@@ -457,20 +457,20 @@ pub fn tag_range(path: &str) -> Result<Option<(u64, u64)>, String> {
 fn channel_ids(channels: usize) -> Vec<u8> {
     let mut ids = Vec::with_capacity(2 + channels * 4);
     ids.extend_from_slice(&(channels as u16).to_be_bytes());
-    // DSDIFF channel identifiers are positional. 5.1 uses the standard
-    // MLFT/MRGT/C/LFE/LS/RS set; the previous SLFT/SRGT/MLFT/MRGT order put the
-    // centre channel in the wrong slot.
+    // DSDIFF channel identifiers are positional and must match the DSF layout
+    // order (L, R, C, ...). The centre channel is `C` padded to four bytes;
+    // `C000` is not a DSDIFF 1.5 identifier.
     let names: &[&[u8; 4]] = match channels {
-        1 => &[b"C000"],
+        1 => &[b"C   "],
         2 => &[b"SLFT", b"SRGT"],
-        3 => &[b"C000", b"SLFT", b"SRGT"],
+        3 => &[b"MLFT", b"MRGT", b"C   "],
         4 => &[b"MLFT", b"MRGT", b"SLFT", b"SRGT"],
-        5 => &[b"C000", b"MLFT", b"MRGT", b"SLFT", b"SRGT"],
-        6 => &[b"MLFT", b"MRGT", b"C000", b"LFE ", b"LS  ", b"RS  "],
+        5 => &[b"MLFT", b"MRGT", b"C   ", b"SLFT", b"SRGT"],
+        6 => &[b"MLFT", b"MRGT", b"C   ", b"LFE ", b"LS  ", b"RS  "],
         _ => &[],
     };
     for c in 0..channels {
-        ids.extend_from_slice(names.get(c).copied().unwrap_or(b"C000"));
+        ids.extend_from_slice(names.get(c).copied().unwrap_or(b"C   "));
     }
     ids
 }
@@ -530,11 +530,12 @@ impl DffWriter {
         if total_bits_per_channel == 0 {
             return Err("cannot write a DSDIFF with no audio".into());
         }
-        let bpc = usize::try_from(total_bits_per_channel.div_ceil(8))
-            .map_err(|_| "DSDIFF audio length does not fit this platform")?;
+        // The writer streams the audio body, so the length stays u64 and is
+        // not narrowed to usize (a >4 GiB channel is legal on 64-bit).
+        let bpc = total_bits_per_channel.div_ceil(8);
         let audio_len = bpc
-            .checked_mul(channels)
-            .ok_or("DSDIFF audio length overflows")? as u64;
+            .checked_mul(channels as u64)
+            .ok_or("DSDIFF audio length overflows")?;
         let ch = channels;
         let mut form = Vec::new();
         form.extend_from_slice(b"DSD ");

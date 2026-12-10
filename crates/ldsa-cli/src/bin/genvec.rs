@@ -6,8 +6,6 @@
 //! The output is committed, so the vectors are stable evidence rather than
 //! something regenerated at test time.
 
-use std::io::Write;
-
 // A DSDIFF sibling: same planar payload, byte-interleaved, MSB-first.
 fn hex(bytes: &[u8]) -> String {
     let mut s = String::with_capacity(bytes.len() * 2);

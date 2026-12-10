@@ -155,7 +155,10 @@ fn read_extension_stream(
         return Err("extension pointer is outside the file".into());
     }
     let area_len = end - ext_at;
-    let cap = 12u64 + EXT_MAX as u64 + if footer { FOOTER_LEN as u64 } else { 0 };
+    // `end` already excludes the footer, so the block is the 12-byte EXTB
+    // header plus at most EXT_MAX bytes of chunks; adding FOOTER_LEN here
+    // would accept 32 bytes past the spec.
+    let cap = 12u64 + EXT_MAX as u64;
     if area_len > cap {
         return Err(format!(
             "extension block is {area_len} bytes; the spec caps it at {cap}"
@@ -267,7 +270,8 @@ pub fn frame_span(layout: &FrameLayout, k: u64) -> Option<(u64, u64)> {
                 return None;
             }
             let off = data_start.checked_add(k.checked_mul(*stride)?)?;
-            Some((off, (off + *stride).min(*frame_end)))
+            let next = off.checked_add(*stride)?;
+            Some((off, next.min(*frame_end)))
         }
         FrameLayout::Indexed {
             offsets, frame_end, ..

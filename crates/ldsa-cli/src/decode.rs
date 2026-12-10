@@ -79,6 +79,13 @@ pub fn audit(path: &str) -> Result<AuditReport, String> {
         }
         seq += 1;
     }
+    if bad == 0 && frames != plan.sb.frame_count {
+        eprintln!(
+            "archive declares {} frames, the reader produced {frames}",
+            plan.sb.frame_count
+        );
+        bad += 1;
+    }
     Ok(AuditReport {
         sb: plan.sb,
         frames,
@@ -122,35 +129,37 @@ pub fn unpack(path: &str, out: &str, dff: bool) -> Result<u64, String> {
 
     macro_rules! run {
         ($writer:expr) => {{
-            let mut writer = match $writer {
-                Ok(w) => w,
-                Err(e) => {
-                    let _ = std::fs::remove_file(&tmp);
-                    return Err(format!("{out}: {e}"));
+            // The writer owns an open file handle on `tmp`. Removing the temp
+            // file inside this block would race the handle on Windows, so the
+            // block returns a result, the writer is dropped at its end, and
+            // only then is a failed temp removed.
+            let result = (|| -> Result<(), String> {
+                let mut writer = match $writer {
+                    Ok(w) => w,
+                    Err(e) => return Err(format!("{out}: {e}")),
+                };
+                while let Some(res) = reader.next_into(&mut frame) {
+                    if let Err(e) = res {
+                        return Err(format!("frame {seq}: {e}"));
+                    }
+                    if u64::from(frame.index) != seq {
+                        return Err(format!(
+                            "frame at offset {} says index {}, but it is sequence {}",
+                            seq, frame.index, seq
+                        ));
+                    }
+                    writer
+                        .push_frame(&frame.payload)
+                        .map_err(|e| e.to_string())?;
+                    frames += 1;
+                    seq += 1;
                 }
-            };
-            while let Some(res) = reader.next_into(&mut frame) {
-                if let Err(e) = res {
-                    let _ = std::fs::remove_file(&tmp);
-                    return Err(format!("frame {seq}: {e}"));
-                }
-                if u64::from(frame.index) != seq {
-                    let _ = std::fs::remove_file(&tmp);
-                    return Err(format!(
-                        "frame at offset {} says index {}, but it is sequence {}",
-                        seq, frame.index, seq
-                    ));
-                }
-                if let Err(e) = writer.push_frame(&frame.payload) {
-                    let _ = std::fs::remove_file(&tmp);
-                    return Err(e.to_string());
-                }
-                frames += 1;
-                seq += 1;
-            }
-            if let Err(e) = writer.finish() {
+                writer.finish().map_err(|e| format!("{out}: {e}"))?;
+                Ok(())
+            })();
+            if let Err(e) = result {
                 let _ = std::fs::remove_file(&tmp);
-                return Err(format!("{out}: {e}"));
+                return Err(e);
             }
         }};
     }

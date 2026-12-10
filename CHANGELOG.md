@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.14.0 — 2026-12-10
+
+LDSAM v3 (wire change; readers still accept v1 and v2) and the Volume IV
+clean-up.
+
+- **LDSAM v3:** the per-chunk CRC-32C now covers `fourcc || len_le || payload`
+  instead of the payload alone, so a flipped fourcc or length can no longer
+  silently rename, truncate or hide a metadata chunk. `base.ldsam` and the
+  invalid chunk-CRC vector are regenerated for v3.
+- **`ldsa info --json`:** the `HASH` reader capped the extension block at
+  `EXT_MAX` instead of the 12-byte header plus `EXT_MAX`, rejecting the top 12
+  valid block sizes and reporting `"hash": null`. Fixed.
+- **CLI arity and flags:** `ldsa audit *.ldsa` now rejects extra file arguments
+  instead of auditing only the first and exiting 0; flags belonging to another
+  subcommand are rejected rather than ignored.
+- **Unpack temp-file safety:** the writer is dropped before a failed temp file
+  is unlinked, so Windows no longer leaks a `*.tmp` on a decode error; `audit`
+  now fails when the decoded frame count differs from the superblock.
+- **DSDIFF:** channel identifiers follow DSDIFF 1.5 (`C` padded to four bytes,
+  centre in slot 2 for 3ch/5ch); the streaming writer no longer narrows the
+  audio length through `usize`.
+- **Extension block cap:** removed a redundant `FOOTER_LEN` allowance from the
+  reader; frame spans use checked arithmetic.
+- `.gitattributes` keeps `tests/vectors` byte-exact on Windows checkouts.
+- **Benchmark results are no longer published** in the repository; the harness
+  and method remain in `benchmarks/` and `docs/BENCHMARKS.md`.
+
 ## 0.13.1 — 2026-12-10
 
 Wire revision unchanged. Fixes one regression from 0.12.1 and the audit findings

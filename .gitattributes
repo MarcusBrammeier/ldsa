@@ -1,0 +1,4 @@
+# Vectors and canonical hashes are byte-exact test data. Disable EOL
+# conversion so a Windows checkout with core.autocrlf=true still matches
+# tests/vectors/SHA256SUMS and CANONICAL-HASHES.
+tests/vectors/** -text

@@ -19,5 +19,5 @@ reading never requires it. The core stays permissively licensed and complete.
   <https://github.com/MarcusBrammeier/ldsa>
 - Command line: <https://github.com/MarcusBrammeier/ldsa/tree/main/crates/ldsa-cli>
 
-Status: 0.13.1, wire revision 2, not frozen. Every wire change bumps
+Status: 0.14.0, wire revision 2, not frozen. Every wire change bumps
 the revision; an existing revision is never reinterpreted.
