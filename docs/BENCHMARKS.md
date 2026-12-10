@@ -7,6 +7,8 @@ DSD library, plus a separate 10-file public corpus. The private corpus is not
 distributable, so its per-file rows and track names are withheld. Only aggregate
 density, throughput and integrity are shown for it.
 
+**Discussion:** <https://github.com/MarcusBrammeier/ldsa/discussions/1>
+
 ## Corpus
 
 - **183 valid `.dsf` files**, **57,945.1 MB** (58.0 GB) of DSD audio.

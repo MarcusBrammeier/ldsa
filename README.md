@@ -130,7 +130,8 @@ and keeps the framing, per-frame CRC and canonical `HASH`.
 A sanitized reference run (aggregate density, throughput and integrity; no
 per-file corpus names) is in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md). The
 corpus is private, so per-file results are withheld. `benchmarks/sweep.sh`
-reproduces the sweep on a local corpus; see `benchmarks/README.md`.
+reproduces the sweep on a local corpus; see `benchmarks/README.md`. Methodology
+discussion: <https://github.com/MarcusBrammeier/ldsa/discussions/1>.
 
 `EncodeConfig` in `ldsa_core::format` is the public tuning surface:
 `probs_stride` and `empirical_sigma` are the useful knobs; `batch_cap` bounds a
