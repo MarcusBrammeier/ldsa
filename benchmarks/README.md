@@ -19,6 +19,7 @@ encode lives in the output directory rather than `/tmp`. Timing falls back to
 maps `-hh` to `-h` on DSD, so only one row is meaningful).
 
 The sanitized aggregate reference run is in `docs/BENCHMARKS.md`; per-file rows
-are withheld because the reference corpus is private. The reference corpus has
-no DSD256/DSD512 material, so those rates must be measured on your own corpus;
-ARM64 numbers require an ARM64 host.
+are withheld because the private corpus is not distributable. That corpus has no
+DSD256/DSD512 material; the separate 10-file public matrix covers DSD256.
+Measure DSD512 and ARM64 on your own corpus; ARM64 numbers require an ARM64
+host.

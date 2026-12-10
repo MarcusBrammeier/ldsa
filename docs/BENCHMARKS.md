@@ -3,8 +3,9 @@
 **Reference run: 2026-12-10 · LDSA 0.14.1 · WavPack 5.8.1**
 
 This page publishes the aggregate result of a reference sweep over a private
-DSD library. The corpus is not distributable, so per-file rows and track names
-are withheld. Only aggregate density, throughput and integrity are shown.
+DSD library, plus a separate 10-file public corpus. The private corpus is not
+distributable, so its per-file rows and track names are withheld. Only aggregate
+density, throughput and integrity are shown for it.
 
 ## Corpus
 
