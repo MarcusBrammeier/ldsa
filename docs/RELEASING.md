@@ -28,7 +28,7 @@ The release spans two repositories and three crates. Publish in this order:
   repository; `ldsa-fast` CI diffs them against a core checkout.
 - `TRADEMARK.md` in `ldsa-fast` is a pointer to the canonical core file. Do not
   copy the text; edit the core file only.
-- `licenses/ldsa-core/README.md` deliberately has no version number, so a bump
+- `crates/ldsa-core/README.md` deliberately has no version number, so a bump
   cannot leave it stale.
 - The canonical reference benchmark lives in `ldsa/docs/BENCHMARKS.md`;
   `ldsa-fast/docs/BENCHMARKS.md` points to it. Do not duplicate results in the

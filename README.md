@@ -40,7 +40,7 @@ its output is byte-identical to the scalar core.
   tails and hostile fixtures.
 - [x] Revision-1 compatibility corpus.
 - [x] Standalone k=8, `HASH`, `PRIO` v2, non-zero layout and FIR tag 1 vectors.
-- [x] DSD256 reference-corpus benchmark (10 files).
+- [x] [DSD256 reference-corpus benchmark](docs/BENCHMARKS.md#10-file-public-corpus) (10 files).
 - [ ] Run the benchmark sweep on ARM64 and on DSD512 material.
 - [x] Publish binaries for Linux (x86_64 gnu/musl, ARM64), macOS (arm64/x86_64)
   and Windows x86_64 from the tag-triggered release workflow.
