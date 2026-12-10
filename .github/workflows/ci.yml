@@ -69,8 +69,12 @@ jobs:
   cross:
     strategy:
       fail-fast: false
+      # `macos-latest` is an arm64 runner and has repeatedly been cancelled
+      # after 15 minutes in the hosted-runner queue. Pin the Intel runner for
+      # the portability test; the release workflow still builds both macOS
+      # architectures.
       matrix:
-        os: [ubuntu-24.04-arm, macos-latest, windows-latest]
+        os: [ubuntu-24.04-arm, macos-13, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
