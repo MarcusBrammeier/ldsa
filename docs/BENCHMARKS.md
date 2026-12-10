@@ -86,8 +86,9 @@ byte comparison). WavPack uses 367–409% CPU and 15.2–16.9 MB peak RSS.
 
 - Results are host-, corpus- and tool-version-specific. Do not compare them
   with numbers from another machine or corpus.
-- The corpus is private; per-file results are withheld. A reproducible public
-  DSD corpus and full per-file results are planned separately.
+- The private corpus is not distributable; its per-file results are withheld.
+  The 10-file public corpus below is reproducible from the listed sources and
+  hashes but is not redistributed here.
 - Single-thread audit, unpack and verify were not run over the full library;
   those rows are covered by the 10-file public matrix below.
 - Hardware DAC playback is not measured.
