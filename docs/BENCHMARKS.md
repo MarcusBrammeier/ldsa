@@ -108,7 +108,7 @@ hashes pin the exact bytes used. Download terms are the sources' own.
 | Noque 02 | DSD256 | DSD tracking, HQPlayer DSD mix | 313,372,764 | `64a58d26b3e6bfab18c437d52b260ef61b758f019595f8fda1f2cff01936b0f2` |
 | Noque 03 | DSD256 | DSD tracking, DXD mix | 196,333,660 | `b4bde4f6fd860952084e2597427fb1223f474b7dd42ba3498bb436ca5aea6044` |
 | Noque 04 | DSD256 | DSD tracking, HQPlayer DSD mix | 196,333,660 | `e4f8d196275ca5b985b8ba54fdc7e6805c7e3059adfc932999ef5d3a57d59b2e` |
-| Noque 05 | DSD256 | DSD tracking, DXD mix | 205,099,100 | `4751c3c08a59030d937771448b869ad2263284961375c338130f277a307d7c77` |
+| Noque 05 | DSD256 | DSD tracking, DXD mix | 205,525,084 | `4751c3c08a59030d937771448b869ad2263284961375c338130f277a307d7c77` |
 | Noque 06 | DSD256 | DSD tracking, HQPlayer DSD mix | 205,099,100 | `c9981658f047a138a45307c3cc673566137a2e5b8a5c3afb65d6236b3939d79e` |
 | Decaud DSD64 | DSD64 | 24/96 PCM → DSD (sox-dsd) | 66,628,959 | `bd3fbb4db97c7f8f7e9f4f780da34421c5ccaaf5a6a49182c62f4371db43234e` |
 | Decaud DSD128 | DSD128 | 24/96 PCM → DSD (sox-dsd) | 133,098,848 | `d89bc0e2053204968cc816a48f4974719a43627586cec81f02f2d85bda686f9c` |
