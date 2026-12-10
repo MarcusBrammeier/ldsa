@@ -5,6 +5,8 @@
 [![docs.rs](https://docs.rs/ldsa-core/badge.svg)](https://docs.rs/ldsa-core)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE-APACHE)
 
+<img src="docs/assets/hero.png" alt="LDSA — archival DSD codec" width="100%">
+
 **An archival DSD codec and container.** LDSA range-codes a 1-bit DSD stream
 with a 64-tap FIR predictor, frames it for verification and O(1) seeking, and
 keeps a canonical hash of the decoded master. It is not a PCM format and not a
