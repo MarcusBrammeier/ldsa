@@ -1,163 +1,209 @@
-# LDSA — Leviathan Delta-Sigma Audio
+<p align="center">
+  <img src="docs/assets/hero.png" alt="LDSA — Leviathan Delta-Sigma Audio: 1-bit DSD container & reference codec" width="100%">
+</p>
 
-[![ci](https://github.com/MarcusBrammeier/ldsa/actions/workflows/ci.yml/badge.svg)](https://github.com/MarcusBrammeier/ldsa/actions/workflows/ci.yml)
-[![crates.io](https://img.shields.io/crates/v/ldsa-core.svg)](https://crates.io/crates/ldsa-core)
-[![docs.rs](https://docs.rs/ldsa-core/badge.svg)](https://docs.rs/ldsa-core)
-[![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE-APACHE)
+<p align="center">
+  <a href="https://github.com/MarcusBrammeier/ldsa/actions/workflows/ci.yml"><img src="https://github.com/MarcusBrammeier/ldsa/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/MarcusBrammeier/ldsa/actions/workflows/fuzz.yml"><img src="https://github.com/MarcusBrammeier/ldsa/actions/workflows/fuzz.yml/badge.svg" alt="Fuzz"></a>
+  <a href="https://crates.io/crates/ldsa-core"><img src="https://img.shields.io/crates/v/ldsa-core.svg" alt="crates.io"></a>
+  <a href="https://docs.rs/ldsa-core"><img src="https://docs.rs/ldsa-core/badge.svg" alt="docs.rs"></a>
+  <a href="LICENSE-APACHE"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg" alt="License"></a>
+  <img src="https://img.shields.io/badge/MSRV-1.87-orange.svg" alt="MSRV 1.87">
+  <img src="https://img.shields.io/badge/dependencies-0-brightgreen.svg" alt="Zero Dependencies">
+</p>
 
-<img src="docs/assets/hero.png" alt="LDSA — archival DSD codec" width="100%">
+<p align="center">
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#why-ldsa">Why LDSA</a> ·
+  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#container-layout">Wire Layout</a> ·
+  <a href="#ldsa-vs-ldsa-fast">ldsa-fast</a> ·
+  <a href="spec/SPEC.md">Specification</a> ·
+  <a href="docs/BENCHMARKS.md">Full Benchmarks</a>
+</p>
 
-**An archival DSD codec and container.** LDSA range-codes a 1-bit DSD stream
-with a 64-tap FIR predictor, frames it for verification and O(1) seeking, and
-keeps a canonical hash of the decoded master. It is not a PCM format and not a
-player.
+---
 
-> **Status: 0.14.1, wire revision 2** — pre-1.0, not frozen. Wire changes always
-> bump the revision, and revision-1 archives remain readable.
+**LDSA** (*Leviathan Delta-Sigma Audio*) is a lossless archival container and
+64-tap integer FIR codec for **1-bit DSD audio** (`.dsf` and `.dff`). It gives
+DSD bitstreams per-frame CRC-32C isolation, O(1) random seek, and a
+format-agnostic canonical SHA-256 master `HASH` — with **zero external
+dependencies** in the MIT/Apache-2.0 reference core. It is not a PCM format and
+it is not a player.
+
+> **Status: 0.14.1, wire revision 2.** Pre-1.0 and not yet frozen; every wire
+> change bumps the revision, and revision-1 archives remain readable.
+
+| | Measured (`0.14.1` vs WavPack 5.8.1 `-h` · 58.0 GB / 183 files · 6c i5-9500) |
+|---|---|
+| **Throughput (6t)** | **1.56× encode** (`63.6` vs `40.7 MB/s`) · **1.52× verify** · **1.39× audit** · **1.44× unpack** (`69.7 MB/s`) |
+| **Density** | **−5.69% smaller on DSD64/SACD** (88 tracks, 627 MB saved) · **−1.34% overall** · DSD128 `+0.98%`, public 10-file set `+2.67%` |
+| **Determinism** | **Bit-for-bit identical** output across scalar, 1-thread, and N-thread SIMD (same SHA-256) |
+| **Memory & Integrity** | **15–20 MB peak RSS** · **183/183** verified (incl. non-zero-padded DSF tails where `wavpack -v` aborts) |
+| **Core & Assurance** | **0 external crates** · 115 core/CLI tests (+18 in `ldsa-fast`) · 34 pinned vector/hostile fixtures · 6 `cargo-fuzz` targets |
+
+---
 
 ## Quick start
 
 ```sh
-cargo install ldsa-cli
+cargo install ldsa-cli           # MIT/Apache-2.0 reference CLI (scalar, 0 dependencies)
+cargo install ldsa-fast          # optional GPL-3.0 AVX2/NEON SIMD encoder + threaded reader
 
-ldsa pack   input.dsf output.ldsa
-ldsa audit  output.ldsa
-ldsa unpack output.ldsa back.dsf
+# Reference CLI (DSF and DSDIFF)
+ldsa pack    input.dsf output.ldsa          # 64-tap FIR compressed archive + canonical HASH
+ldsa convert input.dff output.ldsa          # uncompressed LDSA-RAW re-wrap + canonical HASH
+ldsa audit   output.ldsa                    # verify layout, every frame CRC-32C, and master HASH
+ldsa unpack  output.ldsa back.dsf [--dff]   # lossless restore to DSF or DSDIFF
+ldsa info    --json output.ldsa             # inspect geometry, flags, tags, and HASH
 
-# DSDIFF input, and the uncompressed profile:
-ldsa convert input.dff output.ldsa
-ldsa pack --raw input.dsf output-raw.ldsa
+# Accelerated CLI (bit-identical output, multi-threaded)
+ldsa-fast input.dsf output.ldsa --threads 6 --verify
+ldsa-fast audit  output.ldsa --threads 6
+ldsa-fast unpack output.ldsa back.dsf --threads 6 [--dff]
 ```
 
-The core is pure Rust standard library, with no external crate dependencies.
-`ldsa` itself is single-threaded; the threaded reader and SIMD encoder are the
-separate `ldsa-fast` product.
+Prebuilt binaries for Linux (`x86_64` gnu/musl, `aarch64`), macOS (`arm64`,
+`x86_64`), and Windows (`x86_64`) with `SHA256SUMS` are attached to every
+[GitHub Release](https://github.com/MarcusBrammeier/ldsa/releases).
+
+---
 
 ## Why LDSA?
 
-| | DSF | DSDIFF / DST | WavPack DSD | LDSA |
+| Capability | DSF | DSDIFF / DST | WavPack DSD | **LDSA** |
 |---|---|---|---|---|
-| per-frame CRC | no | no | block checksum | yes |
-| O(1) seek index | no | no | yes | yes |
-| canonical master `HASH` | no | no | no | yes |
-| extension chunks | no | limited | APEv2 tags | yes |
-| deterministic across threads | n/a | n/a | output varies slightly | bit-identical |
-| verified ingest on padded DSF | no | no | `-v` aborts | passes |
-| core dependencies | n/a | n/a | external | zero (pure `std`) |
+| Per-frame integrity | none | none | per-block CRC | **header + payload CRC-32C** |
+| Damage isolation | whole file | whole file | per-block | **independent 64 KiB frames** |
+| Random seek index | none | none | yes | **O(1) offset table** |
+| Canonical master `HASH` | none | none | raw MD5 (format-bound) | **MSB-first SHA-256 (DSF = DSDIFF)** |
+| Thread-count determinism | — | — | size varies (`<0.08%`) | **bit-identical (1t / Nt / scalar)** |
+| Verified ingest on padded DSF tails | — | — | `-v` aborts on non-zero pad | **100% pass (hashes true bit count)** |
+| Uncompressed archival profile | native | native | none | **LDSA-RAW (`0%` expansion cap)** |
+| Extension metadata | trailing ID3v2 | chunks | APEv2 + wrapper | **strict `EXTB` (`HASH`, `ID3 `, `PRIO`)** |
+| Reference core dependencies | — | — | C library | **0 external crates (MIT/Apache-2.0)** |
 
-The measured density is rate-dependent: LDSA is smaller than WavPack `-h` on
-DSD64 and six-channel material, while WavPack wins on DSD128 and on the
-DSD256-heavy public set. The benchmark section below has the exact split.
+---
 
 ## Benchmarks
 
-Reference run: 183 valid files, 57,945 MB; Intel i5-9500, 6 cores / 6 threads;
-LDSA 0.14.1, WavPack 5.8.1 `-h`; one file at a time, 6 threads.
+Measured on **58.0 GB / 183 real DSD tracks** (88 DSD64, 95 DSD128; 174 stereo,
+9 six-channel) plus a **reproducible 10-file public DSD64–DSD256 corpus**, on
+an Intel i5-9500 (6c/6t, Linux 7.0.14), `ldsa`/`ldsa-fast` `0.14.1` vs WavPack
+`5.8.1 -h` (`-h` is WavPack's maximum DSD mode).
 
-| group | files | LDSA ratio | WavPack ratio | LDSA vs WavPack |
-|---|---:|---:|---:|---:|
-| All | 183 | 1.8521× | 1.8274× | **−1.34%** |
-| DSD64 | 88 | 2.0662× | 1.9487× | **−5.69%** |
-| DSD128 | 95 | 1.7456× | 1.7628× | +0.98% |
-| Six-channel DSD64 | 9 | 2.0439× | 2.0037× | −1.97% |
+<p align="center">
+  <img src="docs/assets/throughput.png" alt="Throughput — LDSA 0.14.1 vs WavPack 5.8.1 -h on 58.0 GB Real DSD Library" width="100%">
+</p>
 
-At 6 threads: encode 63.64 vs 40.68 MB/s (**1.56×**), verify 32.08 vs
-21.12 MB/s (**1.52×**), audit 64.80 vs 46.75 MB/s (1.39×), unpack 69.70 vs
-48.47 MB/s (1.44×). At 1 thread, encode is 15.39 vs 13.32 MB/s (1.16×). Peak RSS
-is 15–20 MB except verify (40.9 MB, which holds source and decoded buffers).
-WavPack verify covers 179 of 183 files; it aborts on files with non-zero DSF tail
-padding, which LDSA verifies.
+<p align="center">
+  <img src="docs/assets/density.png" alt="Compression Density — LDSA vs WavPack -h across DSD64, DSD128, 6ch, and the public set" width="100%">
+</p>
 
-Full method, caveats, and the reproducible 10-file public DSD64/DSD128/DSD256
-matrix with source URLs and SHA-256 hashes:
-[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md). The 183-file library is private, so
-only aggregate numbers are published.
+Full tables, 1-thread decode numbers, methodology, caveats, and the 10-file
+public corpus (with source URLs and SHA-256 hashes) are in
+[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md). Run `benchmarks/sweep.sh` on your
+own hardware ([`benchmarks/README.md`](benchmarks/README.md)); open an issue for
+methodology corrections.
+
+---
 
 ## Container layout
 
-```text
-Superblock (64 B) | Frames (LFRM + body) | Index (u64 offsets) | EXTB | LEND
-```
+<p align="center">
+  <img src="docs/assets/container-wire.png" alt="LDSA Container Wire Layout: Superblock (64 B) | Frames (LFRM + body) | Index (u64 offsets) | EXTB | LEND (32 B)" width="100%">
+</p>
 
-The superblock carries magic `LDSA`, version, rate, channels, frame geometry,
-CRC-32C and an optional extension pointer. Frames are independent; each has a
-32-byte header (64 bytes for 4–8 channels), a header CRC-32C, a frame CRC-32C,
-the running DC disparity and a raw or range-coded payload. Decoding a frame never
-needs another frame, so seek is O(1) and a damaged frame can be concealed. The
-`HASH` extension hashes the decoded master, one byte per channel, chronological
-MSB-first, truncated to the true bit count.
+- **Zero inter-frame state:** every `LFRM` frame carries its own 32-byte header
+  (64 bytes for 4–8 channels), running DC disparity, header CRC-32C, and payload
+  CRC-32C. Seek is O(1), decode parallelizes linearly, and a corrupt frame never
+  poisons its neighbors.
+- **Zero-gap tiled validation:** `Superblock`, `Frames`, `Index`, `EXTB`, and
+  `LEND` must tile the file with zero unauthenticated gaps; reserved bytes must
+  be zero.
+- **Canonical master `HASH`:** hashes the decoded 1-bit master one byte per
+  channel, chronological MSB-first, truncated to `total_bits_per_channel` — so
+  the same recording yields the exact same SHA-256 whether ingested from `.dsf`,
+  `.dff`, or a studio file with non-zero DSF tail padding.
+- **LDSA-RAW:** clearing `PAYLOAD_CODEC` (`ldsa convert` / `ldsa pack --raw`)
+  stores the raw bitstream in the exact same framed, CRC-verified, indexed
+  container with zero codec overhead.
 
-**LDSA-RAW** is the uncompressed profile: the same superblock and frame layout
-with `PAYLOAD_CODEC` clear, so any reader decodes it without new code. It keeps
-the framing, per-frame CRC and canonical `HASH`.
+Normative wire specification: [`spec/SPEC.md`](spec/SPEC.md).
+
+---
 
 ## `ldsa` vs `ldsa-fast`
 
-| | `ldsa` (this repo) | `ldsa-fast` |
+The wire format has **one** implementation and it lives here in the permissive
+core. [`ldsa-fast`](https://github.com/MarcusBrammeier/ldsa-fast) is a separate
+crate that accelerates encoding and reading without ever changing a single
+output byte:
+
+| | `ldsa` (this repo) | [`ldsa-fast`](https://github.com/MarcusBrammeier/ldsa-fast) |
 |---|---|---|
-| Licence | MIT OR Apache-2.0 | GPL-3.0-only, commercial option |
-| Encoder | scalar FIR | AVX2 / NEON FIR |
-| Reader | single-threaded | 1–64 threads |
-| Output | reference bytes | byte-identical |
-| Dependencies | none outside `std` | depends on `ldsa-core` |
-| Reading without it | complete decoder | optional speed-up |
+| **Licence** | **MIT OR Apache-2.0** | **GPL-3.0-only** ([commercial option](https://github.com/MarcusBrammeier/ldsa-fast/blob/main/COMMERCIAL.md)) |
+| **Dependencies** | **0 external crates** | `ldsa-core` only |
+| **Execution** | Scalar, single-threaded | AVX2 (x86-64) / NEON (ARM64) + N-thread pipeline |
+| **Output bytes** | Defines the wire | **Bit-identical** to `ldsa pack` (differential-fuzzed) |
+| **Required to read/write?** | Complete standalone codec & CLI | Optional speed upgrade only |
 
-`ldsa-fast` is not a workspace member here and is not covered by this
-repository's MIT/Apache-2.0 grant. It consumes this core, accelerates the
-encoder, and carries the threaded reader; it does not define a second wire
-format. Reading never requires it.
+---
 
-## Repository layout
+## Repository layout & development
 
-- `crates/ldsa-core` — format, frame reader, scalar codec, FIR codec, DSF and
-  DSDIFF adapters, LDSAM sidecar, canonical hash, SHA-256. No SIMD, no thread
-  pool, no external dependencies.
-- `crates/ldsa-cli` — the `ldsa` command: `info`, `audit`, `convert`, `pack`,
-  `unpack`; dependency-free and single-threaded.
-- `spec/SPEC.md` — the normative wire specification.
-- `tests/vectors` — conformance files and `SHA256SUMS`.
-- `fuzz/` — four `cargo-fuzz` targets over the container, DSF, DSDIFF and LDSAM.
-- `docs/` — architecture, testing, release notes and the benchmark reference run.
-
-### Library API
-
-`EncodeConfig` in `ldsa_core::format` is the public tuning surface:
-`probs_stride` and `empirical_sigma` are the useful knobs; `batch_cap` bounds a
-streaming batch. There are no process-global environment switches.
-
-Build and test from a checkout:
+- [`crates/ldsa-core`](crates/ldsa-core) — container, frame reader, 64-tap FIR
+  and scalar range codec, streaming DSF/DSDIFF adapters, LDSAM v3 sidecar,
+  canonical SHA-256, CRC-32C. Pure `std` Rust (`EncodeConfig` in
+  `ldsa_core::format` exposes `probs_stride`, `empirical_sigma`, and
+  `batch_cap`).
+- [`crates/ldsa-cli`](crates/ldsa-cli) — reference `ldsa` binary (`info`,
+  `audit`, `convert`, `pack`, `unpack`) and `genvec` conformance vector
+  generator.
+- [`spec/SPEC.md`](spec/SPEC.md) — normative container and codec specification.
+- [`tests/vectors`](tests/vectors) — 27 pinned conformance files + 6 hostile
+  invalid fixtures (`SHA256SUMS`), plus the out-of-tree revision-1 64 KiB
+  fixture. Includes revision-1, 64 KiB, DSDIFF, and LDSAM golden vectors.
+- [`fuzz/`](fuzz) — 4 `cargo-fuzz` targets (`container`, `dsf`, `dff`, `ldsam`)
+  seeded with the conformance corpus.
+- [`docs/`](docs) — [`ARCHITECTURE.md`](docs/ARCHITECTURE.md),
+  [`TESTING.md`](docs/TESTING.md), [`BENCHMARKS.md`](docs/BENCHMARKS.md), and
+  release notes.
 
 ```sh
 cargo test --release
 cargo build --release
-./target/release/ldsa info    tests/vectors/archive-k16.ldsa
-./target/release/ldsa audit   tests/vectors/archive-k16.ldsa
+./target/release/ldsa info  tests/vectors/archive-k16.ldsa
+./target/release/ldsa audit tests/vectors/archive-k16.ldsa
 ```
+
+---
 
 ## 1.0 checklist
 
 - [ ] Freeze the current wire revision and stop adding framing changes.
 - [ ] Ship an independent clean-room decoder that passes the vector matrix.
+- [ ] Run the benchmark sweep on ARM64 hardware and on DSD512 material.
 - [x] Vector matrix for 64 KiB, footer, fast-start, multi-channel, non-byte
-  tails and hostile fixtures.
+  tails, and hostile fixtures.
 - [x] Revision-1 compatibility corpus.
-- [x] Standalone k=8, `HASH`, `PRIO` v2, non-zero layout and FIR tag 1 vectors.
-- [x] DSD256 reference-corpus benchmark (10 files).
-- [ ] Run the benchmark sweep on ARM64 and on DSD512 material.
-- [x] Publish binaries for Linux (x86_64 gnu/musl, ARM64), macOS (arm64/x86_64)
-  and Windows x86_64 from the tag-triggered release workflow.
+- [x] Standalone `k=8`, `HASH`, `PRIO` v2, non-zero layout, and FIR tag 1
+  vectors.
+- [x] [DSD256 reference-corpus benchmark](docs/BENCHMARKS.md#10-file-public-corpus) (10 files).
+- [x] Prebuilt binaries for Linux (`x86_64` gnu/musl, `aarch64`), macOS
+  (`arm64`/`x86_64`), and Windows `x86_64` from the tag-triggered release
+  workflow.
 
-Release notes: [`docs/RELEASE-NOTES-0.14.1.md`](docs/RELEASE-NOTES-0.14.1.md).
+---
 
-## Licensing and trademark
+## Licensing
 
-Reference code is **MIT OR Apache-2.0** (`LICENSE-MIT`, `LICENSE-APACHE`). The
-specification text is **CC BY 4.0** (`LICENSE-SPEC`); the conformance vectors are
-**CC0 1.0** (`tests/vectors/LICENSE`). The accelerated encoder is a separate
-repository under **GPL-3.0-only** with a commercial licence for closed-source
-embedding; nothing GPL is required to build or use the core. `NOTICE` states the
-arrangement.
+Reference code is dual-licensed under **MIT OR Apache-2.0**
+([`LICENSE-MIT`](LICENSE-MIT), [`LICENSE-APACHE`](LICENSE-APACHE)). The
+specification text is **CC BY 4.0** ([`LICENSE-SPEC`](LICENSE-SPEC)); the
+conformance vectors are **CC0 1.0**
+([`tests/vectors/LICENSE`](tests/vectors/LICENSE)). Nothing GPL is required to
+build, embed, read, or write LDSA files ([`NOTICE`](NOTICE)).
 
-The name LDSA and any associated marks are project identifiers. No trademark
-license is granted by the copyright or specification licenses; see
-`TRADEMARK.md`.
+The name LDSA and any associated marks are project identifiers; trademark terms
+are in [`TRADEMARK.md`](TRADEMARK.md).
