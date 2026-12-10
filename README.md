@@ -75,11 +75,12 @@ repository; the core here is the reference implementation and defines the bytes.
 - **Different licence structure.** The free build is **GPL-3.0-only**; a
   commercial licence is available for closed-source embedding. See
   [`COMMERCIAL.md`](https://github.com/MarcusBrammeier/ldsa-fast/blob/main/COMMERCIAL.md).
-- **Byte-identical output.** It consumes this core and accelerates the encoder;
-  it does not define a second wire format. A file written by `ldsa-fast` is
+- **Byte-identical output.** It consumes this core, accelerates the encoder, and carries the
+  threaded reader; it does not define a second wire format. A file written by `ldsa-fast` is
   byte-identical to `ldsa pack` and decodes with `ldsa-core` alone.
 - **Reading never requires it.** The permissive core is the complete decoder;
-  `ldsa-fast` is an encoding-speed product, not a density or decoding fence.
+  `ldsa-fast` is an encoding-speed and threaded-decode product, not a density
+  fence.
 
 Container layout, in order:
 
@@ -91,7 +92,7 @@ Superblock (64 B) | Frames (LFRM + body) | Index (u64 offsets) | EXTB | LEND
 
 ```sh
 cargo install ldsa-cli
-cargo install ldsa-fast          # the GPL-3.0 accelerated encoder
+cargo install ldsa-fast          # the GPL-3.0 accelerated encoder and threaded reader
 cargo test --release
 cargo build --release
 ./target/release/ldsa info    tests/vectors/archive-k16.ldsa
