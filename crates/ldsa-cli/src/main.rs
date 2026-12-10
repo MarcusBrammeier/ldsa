@@ -643,9 +643,13 @@ fn main() {
         _ => usage(),
     };
     if positional.len() < min || positional.len() > max {
+        let range = if min == max {
+            min.to_string()
+        } else {
+            format!("{min}..={max}")
+        };
         usage_fail(format!(
-            "ldsa {cmd} accepts {min}{} file argument(s), got {} (extra arguments are not ignored)",
-            if min == max { "" } else { "..=" },
+            "ldsa {cmd} accepts {range} file argument(s), got {} (extra arguments are not ignored)",
             positional.len()
         ));
     }
