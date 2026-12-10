@@ -59,7 +59,7 @@ run() {
     src=$(file_size "$file")
     dst=$(file_size "$outfile")
     awk -v f="$file" -v c="$label" -v b="$src" -v d="$dst" -v ns="$((end - start))" \
-        'BEGIN { printf "%s,%s,%d,%d,%.4f,%.3f,%.3f\n", f, c, b, d, b/d, ns/1e9, (ns > 0 ? b/1e6/(ns/1e9) : 0) }' >>"$out"
+        'BEGIN { printf "\"%s\",%s,%d,%d,%.4f,%.3f,%.3f\n", f, c, b, d, b/d, ns/1e9, (ns > 0 ? b/1e6/(ns/1e9) : 0) }' >>"$out"
     rm -f "$outfile"
 }
 
@@ -69,7 +69,7 @@ for file in "$corpus"/*.dsf; do
     run "$file" "fast-${threads}t" "$tmp" "$fast" --threads "$threads"
     run "$file" "scalar-1t" "$tmp" "$ldsa" pack --frame-bytes 65536
     if command -v wavpack >/dev/null 2>&1; then
-        for mode in h hh; do
+        for mode in h; do
             cat "$file" >/dev/null
             start=$(now_ns)
             wavpack "-$mode" -y -q -o "$work/out.wv" "$file" >/dev/null 2>&1
@@ -77,7 +77,7 @@ for file in "$corpus"/*.dsf; do
             src=$(file_size "$file")
             dst=$(file_size "$work/out.wv")
             awk -v f="$file" -v c="wavpack-$mode" -v b="$src" -v d="$dst" -v ns="$((end - start))" \
-                'BEGIN { printf "%s,%s,%d,%d,%.4f,%.3f,%.3f\n", f, c, b, d, b/d, ns/1e9, (ns > 0 ? b/1e6/(ns/1e9) : 0) }' >>"$out"
+                'BEGIN { printf "\"%s\",%s,%d,%d,%.4f,%.3f,%.3f\n", f, c, b, d, b/d, ns/1e9, (ns > 0 ? b/1e6/(ns/1e9) : 0) }' >>"$out"
             rm -f "$work/out.wv"
         done
     fi
