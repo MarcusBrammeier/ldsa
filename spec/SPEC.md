@@ -1,6 +1,6 @@
-# LDSA container — 0.14.0
+# LDSA container — 0.14.1
 
-**Status: 0.14.0 (2026-12-10). Wire revision 2.** Revision 1 was the first
+**Status: 0.14.1 (2026-12-10). Wire revision 2.** Revision 1 was the first
 public wire revision. Revision 2 widens the superblock CRC to cover bytes
 60..64 and widens the outer FIR channel length at 65,536-byte frames from u16
 to u32. Revision 1 archives remain readable: the reader gates that widened

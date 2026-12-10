@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.14.1 — 2026-12-10
+
+Patch release. No wire change; `.ldsa` revision 2 and LDSAM v3 are unchanged.
+
+- `ldsa-fast unpack --threads` is validated as 1..=64 instead of silently
+  clamping; 0 and values above 64 exit 2 like `encode` and `audit`.
+- `ldsa` usage errors print the full arity range (`1..=2`, not `1..=`) and exit
+  2: extra positional arguments, cross-subcommand flags and unknown options.
+- `ldsa-fast verify` no longer prefixes the worker's message twice.
+- `spec/SPEC.md` status line and `docs/TESTING.md`'s test count now match the
+  0.14.x tree.
+
 ## 0.14.0 — 2026-12-10
 
 LDSAM v3 (wire change; readers still accept v1 and v2) and the Volume IV
