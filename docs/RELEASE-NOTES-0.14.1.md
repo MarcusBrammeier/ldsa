@@ -12,7 +12,7 @@ checksums are unchanged from 0.14.0.
 - `ldsa` usage errors print the complete arity range — `accepts 1..=2 file
   argument(s)` instead of `1..=` — and exit 2 for extra positional arguments,
   cross-subcommand flags and unknown options.
-- `ldsa-fast encode --verify` returns the worker's error message once; the
+- `ldsa-fast --verify` returns the worker's error message once; the
   `frame N: frame N:` double prefix is gone.
 - Documentation: `spec/SPEC.md`'s status line and `docs/TESTING.md`'s test count
   (115 passed, 1 ignored) now match the 0.14.x tree.

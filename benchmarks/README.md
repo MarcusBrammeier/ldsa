@@ -15,9 +15,9 @@ thread count. The script does not verify output; run `ldsa audit` or
 The CSV now records output bytes and the compression ratio, and the temporary
 encode lives in the output directory rather than `/tmp`. Timing falls back to
 `python3` or `perl` when the platform's `date` has no `%N`, and file sizes use
-`stat -f` on BSD/macOS. If `wavpack` is on `PATH`, `-h` and `-hh` rows are added.
+`stat -f` on BSD/macOS. If `wavpack` is on `PATH`, a `-h` row is added (WavPack maps `-hh` to `-h` on DSD, so only one row is meaningful).
 
-The published 0.9.x table is the last full-corpus sweep. The encoder kernel is
-unchanged through 0.11.x, but the 0.11.x releases have not been re-swept. The
-library used for that table has no DSD256/DSD512 material, so those rates are not
-measured; ARM64 numbers require an ARM64 host.
+Benchmark results are not published with the repository; `docs/BENCHMARKS.md`
+describes the method. The reference library has no DSD256/DSD512 material, so
+those rates must be measured on your own corpus; ARM64 numbers require an ARM64
+host.

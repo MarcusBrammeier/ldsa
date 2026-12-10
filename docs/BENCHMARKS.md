@@ -26,8 +26,8 @@ CSV of size, wall time, CPU and peak RSS per configuration. See
 - LDSA scalar: `ldsa pack`. Accelerated: the separate `ldsa-fast` crate
   (GPL-3.0-only plus a commercial option), at `--threads 1` and `--threads N`.
 - WavPack, when used for comparison: `/usr/bin/wavpack` with
-  `-h -y -q -o <out>`; the one-thread column adds `--threads=1`, the
-  multi-thread column uses WavPack's default threading.
+  `-h -y -q -o <out>`. `sweep.sh` records WavPack's default threading; add
+  `--threads=1` by hand for a single-thread comparison.
 - **Tier 1** is pack -> unpack -> byte compare. The sweep reports the encode
   pass and the unpack+compare pass separately; the end-to-end wall time is
   their sum. **Tier 2** is encode only, then compared byte-for-byte against the
