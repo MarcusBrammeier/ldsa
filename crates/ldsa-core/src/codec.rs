@@ -209,12 +209,12 @@ pub struct RangeDecoder<'a> {
     code: u32,
     data: &'a [u8],
     pos: usize,
-    /// Four bytes read ahead, big-endian; `avail` of them remain unconsumed.
-    /// One `next()` per renormalisation is a byte load plus a bounds check;
-    /// refilling four at a time turns three of those into shifts. `pos` is the
-    /// index of the first byte not yet in `buf` and may run past `data.len()`
-    /// for the tail, which is exactly the zero padding the byte path produced.
-    buf: u32,
+    /// Eight bytes read ahead, big-endian; `avail` of them remain unconsumed.
+    /// Refilling eight at a time (rather than four) halves the number of
+    /// `fill()` calls on the renormalisation path; `pos` is the index of the
+    /// first byte not yet in `buf` and may run past `data.len()` for the tail,
+    /// which is exactly the zero padding the byte path produced.
+    buf: u64,
     avail: u32,
 }
 
@@ -240,28 +240,29 @@ impl<'a> RangeDecoder<'a> {
         if self.avail == 0 {
             self.fill();
         }
-        let b = (self.buf >> 24) as u8;
+        let b = (self.buf >> 56) as u8;
         self.buf <<= 8;
         self.avail -= 1;
         b
     }
 
+    #[cold]
     fn fill(&mut self) {
         let n = self.data.len();
         let p = self.pos;
-        let w = if p + 4 <= n {
-            u32::from_be_bytes(self.data[p..p + 4].try_into().unwrap())
+        let w = if p + 8 <= n {
+            u64::from_be_bytes(self.data[p..p + 8].try_into().unwrap())
         } else {
-            let mut b = [0u8; 4];
-            let m = if p < n { (n - p).min(4) } else { 0 };
+            let mut b = [0u8; 8];
+            let m = if p < n { (n - p).min(8) } else { 0 };
             if m > 0 {
                 b[..m].copy_from_slice(&self.data[p..p + m]);
             }
-            u32::from_be_bytes(b)
+            u64::from_be_bytes(b)
         };
         self.buf = w;
-        self.avail = 4;
-        self.pos = p.saturating_add(4);
+        self.avail = 8;
+        self.pos = p.saturating_add(8);
     }
 
     #[inline(always)]

@@ -154,6 +154,50 @@ pub fn copy_entry_disparity(h: &[u8], channels: usize, out: &mut Vec<i32>) {
     }
 }
 
+/// Split a FIR-mode body into `(tag, data)` per channel.
+///
+/// One tag byte, then a 2- or 4-byte length. Revision 1 set BLOB_LEN32 at
+/// 65,536-byte frames but still wrote this *outer* length as u16; only the
+/// inner k=8 blob (tag 1) honoured the flag. Gate the outer width on the
+/// revision so every valid v0.9.x archive keeps decoding.
+fn parse_fir_channels<'a>(body: &'a [u8], sb: &Superblock) -> Result<Vec<(u8, &'a [u8])>, String> {
+    let ch = sb.channels as usize;
+    let wide = sb.flags & FLAG_BLOB_LEN32 != 0;
+    let fir_wide = wide && sb.version_minor >= crate::format::FIR_LEN32_MIN_MINOR;
+    let prefix = if fir_wide {
+        crate::format::FIR_CHANNEL_PREFIX_WIDE
+    } else {
+        crate::format::FIR_CHANNEL_PREFIX
+    };
+    let mut at = 0usize;
+    let mut chans: Vec<(u8, &[u8])> = Vec::with_capacity(ch);
+    for _ in 0..ch {
+        if at + prefix > body.len() {
+            return Err("fir channel tag runs past the body".into());
+        }
+        let tag = body[at];
+        let len = if fir_wide {
+            u32::from_le_bytes(body[at + 1..at + 5].try_into().unwrap()) as usize
+        } else {
+            u16::from_le_bytes([body[at + 1], body[at + 2]]) as usize
+        };
+        at += prefix;
+        let end = at.checked_add(len).ok_or("fir channel length overflows")?;
+        if end > body.len() {
+            return Err("fir channel runs past the body".into());
+        }
+        chans.push((tag, &body[at..end]));
+        at = end;
+    }
+    if at != body.len() {
+        return Err(format!(
+            "{} trailing bytes after the fir channels",
+            body.len() - at
+        ));
+    }
+    Ok(chans)
+}
+
 /// Decode a frame body into a reusable `Frame`. The caller has already checked
 /// the payload CRC and the header CRC.
 pub fn decode_frame_body(
@@ -185,49 +229,14 @@ pub fn decode_frame_body(
     }
 
     let wide = sb.flags & FLAG_BLOB_LEN32 != 0;
-    // One tag byte, then a 2- or 4-byte length. Revision 1 set BLOB_LEN32 at
-    // 65,536-byte frames but still wrote this *outer* length as u16; only the
-    // inner k=8 blob (tag 1) honoured the flag. Gate the outer width on the
-    // revision so every valid v0.9.x archive keeps decoding.
-    let fir_wide = wide && sb.version_minor >= crate::format::FIR_LEN32_MIN_MINOR;
-    let prefix = if fir_wide {
-        crate::format::FIR_CHANNEL_PREFIX_WIDE
-    } else {
-        crate::format::FIR_CHANNEL_PREFIX
-    };
 
     if sb.flags & crate::format::FLAG_FIR != 0 {
         // FIR-mode body: per channel `[tag][len][data]`. The tag lets a frame
         // fall back to verbatim or k=8 when prediction loses on that channel.
         // Parse every channel first: two adjacent FIR channels then decode in
         // one lockstep loop, which overlaps two dependency chains.
+        let chans = parse_fir_channels(body, sb)?;
         let pb = sb.payload_bytes as usize;
-        let mut at = 0usize;
-        let mut chans: Vec<(u8, &[u8])> = Vec::with_capacity(ch);
-        for _ in 0..ch {
-            if at + prefix > body.len() {
-                return Err("fir channel tag runs past the body".into());
-            }
-            let tag = body[at];
-            let len = if fir_wide {
-                u32::from_le_bytes(body[at + 1..at + 5].try_into().unwrap()) as usize
-            } else {
-                u16::from_le_bytes([body[at + 1], body[at + 2]]) as usize
-            };
-            at += prefix;
-            let end = at.checked_add(len).ok_or("fir channel length overflows")?;
-            if end > body.len() {
-                return Err("fir channel runs past the body".into());
-            }
-            chans.push((tag, &body[at..end]));
-            at = end;
-        }
-        if at != body.len() {
-            return Err(format!(
-                "{} trailing bytes after the fir channels",
-                body.len() - at
-            ));
-        }
         let lsb = crate::format::walks_lsb(sb);
         let mut c = 0usize;
         while c < ch {
@@ -578,19 +587,16 @@ impl FrameLayout {
     }
 }
 
-/// Decode one complete frame image (its header followed by the stored body) with
-/// no container around it, into a reusable `Frame`.
+/// Parse one frame image's header, verify both CRCs, and return its body.
 ///
-/// This is the writer's self-check: it costs one frame of memory, where decoding
-/// a whole container costs one file. An encoder can therefore prove each frame
-/// round-trips as it writes it, without ever re-reading the result.
-pub fn decode_frame_image_into(
-    image: &[u8],
+/// Shared by the single-frame and the paired decoder so the two cannot drift
+/// on header rules, CRC coverage or index handling.
+fn parse_frame_image<'a>(
+    image: &'a [u8],
     sb: &Superblock,
-    priors: Option<&Priors>,
     hcrc: &mut Vec<u8>,
     out: &mut Frame,
-) -> Result<(), String> {
+) -> Result<&'a [u8], String> {
     let ch = sb.channels as usize;
     let hl = header_len(ch);
     if image.len() < hl {
@@ -624,7 +630,98 @@ pub fn decode_frame_image_into(
     }
     out.index = hdr.index;
     copy_entry_disparity(&image[..hl], ch, &mut out.entry_disparity);
+    Ok(body)
+}
+
+/// Decode one complete frame image (its header followed by the stored body) with
+/// no container around it, into a reusable `Frame`.
+///
+/// This is the writer's self-check: it costs one frame of memory, where decoding
+/// a whole container costs one file. An encoder can therefore prove each frame
+/// round-trips as it writes it, without ever re-reading the result.
+pub fn decode_frame_image_into(
+    image: &[u8],
+    sb: &Superblock,
+    priors: Option<&Priors>,
+    hcrc: &mut Vec<u8>,
+    out: &mut Frame,
+) -> Result<(), String> {
+    let body = parse_frame_image(image, sb, hcrc, out)?;
     decode_frame_body(body, sb, priors, out)
+}
+
+/// Decode two frame images, overlapping four tag-2 chains when both frames are
+/// stereo FIR frames whose channels all used the FIR tag.
+///
+/// Two frames are independent by construction, so this is the only place the
+/// decoder can expose more instruction-level parallelism than a frame holds.
+/// Any other shape — mono, multichannel, or a frame that fell back to the
+/// k=8/verbatim tag on one channel — falls back to decoding each image with
+/// [`decode_frame_image_into`], which keeps the fast path from being a second
+/// implementation of the fallback rules.
+#[allow(clippy::too_many_arguments)]
+pub fn decode_frame_image_pair_into(
+    image0: &[u8],
+    image1: &[u8],
+    sb: &Superblock,
+    priors: Option<&Priors>,
+    hcrc: &mut Vec<u8>,
+    out0: &mut Frame,
+    out1: &mut Frame,
+) -> Result<(), String> {
+    let body0 = parse_frame_image(image0, sb, hcrc, out0)?;
+    let body1 = parse_frame_image(image1, sb, hcrc, out1)?;
+    let ch = sb.channels as usize;
+    let fir = sb.flags & crate::format::FLAG_PAYLOAD_CODEC != 0
+        && sb.flags & crate::format::FLAG_FIR != 0;
+    if fir && ch == 2 {
+        // `parse_fir_channels` only needs the body and the superblock; a shape
+        // it rejects is a frame `decode_frame_body` will produce a real error
+        // for, so fall back rather than reporting out of here.
+        if let (Ok(c0), Ok(c1)) = (parse_fir_channels(body0, sb), parse_fir_channels(body1, sb)) {
+            if c0.len() == 2
+                && c1.len() == 2
+                && c0
+                    .iter()
+                    .all(|c| c.0 == 2 && c.1.len() >= crate::fir::MODEL_LEN)
+                && c1
+                    .iter()
+                    .all(|c| c.0 == 2 && c.1.len() >= crate::fir::MODEL_LEN)
+            {
+                let models = [
+                    crate::fir::FirModel::from_bytes(&c0[0].1[..crate::fir::MODEL_LEN]),
+                    crate::fir::FirModel::from_bytes(&c0[1].1[..crate::fir::MODEL_LEN]),
+                    crate::fir::FirModel::from_bytes(&c1[0].1[..crate::fir::MODEL_LEN]),
+                    crate::fir::FirModel::from_bytes(&c1[1].1[..crate::fir::MODEL_LEN]),
+                ];
+                if let [Ok(m0), Ok(m1), Ok(m2), Ok(m3)] = models {
+                    for out in [&mut *out0, &mut *out1] {
+                        if out.payload.len() < ch {
+                            out.payload.resize(ch, Vec::new());
+                        } else if out.payload.len() > ch {
+                            out.payload.truncate(ch);
+                        }
+                    }
+                    let (p0, p1) = out0.payload.split_at_mut(1);
+                    let (p2, p3) = out1.payload.split_at_mut(1);
+                    return crate::fir::unpack_quad_into(
+                        [
+                            &c0[0].1[crate::fir::MODEL_LEN..],
+                            &c0[1].1[crate::fir::MODEL_LEN..],
+                            &c1[0].1[crate::fir::MODEL_LEN..],
+                            &c1[1].1[crate::fir::MODEL_LEN..],
+                        ],
+                        sb.payload_bytes as usize,
+                        [&m0, &m1, &m2, &m3],
+                        [&mut p0[0], &mut p1[0], &mut p2[0], &mut p3[0]],
+                        crate::format::walks_lsb(sb),
+                    );
+                }
+            }
+        }
+    }
+    decode_frame_body(body0, sb, priors, out0)?;
+    decode_frame_body(body1, sb, priors, out1)
 }
 
 /// Streaming frame reader over any `Read + Seek`. It keeps its buffers; a

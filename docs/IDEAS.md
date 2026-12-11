@@ -8,6 +8,87 @@ Ordering is by expected value per hour, not by ambition.
 
 ---
 
+## 2026-12-11 — decode-chain experiment for 0.17.0 (third proposal)
+
+A third review proposed wire-safe speed and density work. Every claim below was
+measured on the i5-9500 host, 0.16.1 binaries, the Supertramp DSD64 track
+(136.0 MB, 961 frames) and the Pink Floyd DSD128 track (85.9 MB archive), unless
+stated otherwise. Encoder output is byte-identical throughout.
+
+### Landed in the working tree (uncommitted): decode, −20 to −23%
+
+| change | file |
+|---|---|
+| `ScaledLut`: fold `bin_scale` into the 8×256 table (i32 entries), so the bin is `(|sum| >> 16)` with no per-bit multiply | `fir.rs` |
+| `RangeDecoder` refills 8 bytes (`u64`) instead of 4, `#[cold]` fill | `codec.rs` |
+| four-chain decoder `unpack_quad_into` + `decode_frame_image_pair_into`; `ldsa-fast` workers take a second queued frame and decode two stereo frames in one loop | `fir.rs`, `frame.rs`, `ldsa-fast/src/decode.rs` |
+
+| measure | 0.16.1 | this tree | delta |
+|---|---|---|---|
+| unpack 1t (DSD64) | 6.343 s / 21.4 MB/s | 4.907 s / 27.7 MB/s | **−22.6%** |
+| unpack 6t | 1.222 s / 111 MB/s | 0.972 s / 140 MB/s | **−20.5%** (best run 151 MB/s) |
+| audit 1t | 6.293 s | 4.906 s | −22.0% |
+| audit 6t | 1.305 s | 1.105 s | −15.3% |
+| unpack 1t (DSD128) | 7.283 s | 5.673 s | −22.1% |
+| unpack 6t (DSD128) | 1.317 s | 1.101 s | −16.4% |
+
+Inner loop, 4×64 KiB payloads, 60 reps: shipped pair 16.97 MB/s; pair + scaled
+LUT 19.15; pair + u64 refill 18.17; quad on the old byte LUT 18.71; pair with
+both 20.24; quad with both 23.40 (**0.725 of the shipped loop**). Frame-level
+probe on 400 real stereo frames: 0.80–0.82× the single-frame decoder.
+
+The four-way loop is only worth it on top of the shorter chain. On the old
+byte-LUT loop it was 0.907× a pair loop; with the scaled LUT and 64-bit refill
+it is 0.725× two pair loops, because two chains alone no longer saturate the
+issue ports.
+
+### Dead, with numbers
+
+**Balanced add tree in `ByteLut::predict`.** The review called the left-to-right
+`s += ...` a 7-cycle chain. LLVM already reassociates the integer reduction:
+rewriting it by hand changed nothing (6.343 s vs 6.312 s at 1t, inside noise).
+
+**`bin_scale` trial and “R-aware” `i8` polishing.** Per-frame oracle over 7
+pre-round scales × 5 multipliers, scoring with the real packed size: **−0.06%
+to −0.11%** on three tracks. Multiplier alone −0.04 to −0.06%, scale alone
+−0.05 to −0.08%. A greedy ±1 polish of 24 taps, with the packed size as the
+oracle (49 full packs per frame, far too slow to ship), found **−0.113%** on the
+dense DSD64 track. The ceiling is under 0.15%, so no cheap selector can pay for
+itself; fold this into “no” rather than into 0.17.0. This also supersedes the
+older `−0.14% to −0.24%` `bin_scale` line in the 2026-12-11 section.
+
+**Double disk read in `plan_file`.** Measured `rchar` for `ldsa-fast audit` on a
+71.0 MB archive: **1.00× the file size**, not 2×. Both the scalar `ldsa pack`
+and `ldsa-fast` write `flags = 105` — no `FLAG_FOOTER` — so
+`verify_footer_stream` returns before reading anything. The claim only applies
+to archives written through the library `encode_*` API with `footer = true`.
+Streaming the CRC into the dispatcher is not worth a contract change for a
+shape the shipped encoders never produce.
+
+**AVX2 shift-count setup inside the loop.** The review said
+`count_pairs_avx2` recomputes `_mm_cvtsi32_si128` per iteration. Disassembly of
+the release build shows both `vmovd` shift counts hoisted before the loop, and
+LLVM uses `vpsrlvq`. Also, a fit/pack split of the fast encoder on 30×64 KiB
+channels: **fit 58.3%, pack 41.7%**, so any pack-side horizontal-reduction work
+is bounded by ~4% of encode even if it halved pack.
+
+### Not testable here
+
+- **NEON / dot-product and `vcntq_u8`**: this host is x86-64. The code does
+  fall back to the scalar path on ARM as claimed; the fix needs an ARM64 host.
+- **SHA-NI / ARMv8 SHA2**: at 6t the decoder now produces ~140 MB/s and the
+  software SHA-256 runs at ~272 MB/s, so the hasher is not the ceiling until
+  roughly 10–12 cores. Worth revisiting when 16-core ARM is the target.
+
+### Confirmed gaps, not measured as wins
+
+- `ldsa-fast file.dff out.ldsa` fails with “not a DSF file”, and a directory
+  argument fails too. Both are feature work, not speed work.
+- Harnesses live outside the repo: `scratch/decodeprobe/src/bin/{frameprobe,
+  densiprobe,encodeprobe}.rs` and `scratch/bench/bench.sh`.
+
+---
+
 ## 2026-12-11 — predictor/feature sweep (the second proposal)
 
 Seven structural ideas from a second review. Each one was fitted per frame and
