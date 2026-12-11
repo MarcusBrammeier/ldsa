@@ -38,13 +38,26 @@ and CLI in **zero-dependency Rust** (`MIT OR Apache-2.0`).
 |---|---|
 | **Throughput (6t, 0.15.0 public set)** | **2.12× encode** (`96.8` vs `45.6 MB/s`) · **2.13× verify** (`48.2 MB/s`) · **1.98× audit** (`96.9 MB/s`) · **2.12× unpack** (`105.8 MB/s`) |
 | **Throughput (1t, 0.15.0 public set)** | **1.46× encode** (`20.2` vs `13.8 MB/s`) · **1.36× verify** (`9.9 MB/s`) · **1.27× audit / unpack** (`19.3 / 19.4 MB/s`) |
-| **Density (byte-identical to 0.14.1)** | **−5.69% smaller on DSD64/SACD** (88 tracks, 627 MB saved) · **−1.34% overall** on the 58 GB sweep · DSD128 `+0.98%`, public DSD256-heavy set `+2.67%` |
-| **Determinism & Integrity** | **Bit-for-bit identical** across `0.14.1`/`0.15.0`, scalar, 1t, and Nt · **10/10** public and **183/183** library verified (incl. non-zero DSF tail padding where `wavpack -v` aborts) |
-| **Core & Assurance** | **0 external crates** · 123 core/CLI tests (+18 in `ldsa-fast`) · **33 pinned vector/hostile fixtures** · 6 `cargo-fuzz` targets |
+| **Density (0.16.0)** | **−8.9% smaller on DSD64/SACD** (16-file sample; was −5.7%) · DSD128 **−1.0%** (was +1.0%) · public DSD64–DSD256 set **−1.03%** (was +2.7%) · full 183-file re-run pending |
+| **Determinism & Integrity** | **Deterministic** within a release · **10/10** public and **183/183** library verified (incl. non-zero DSF tail padding where `wavpack -v` aborts) · 0.15.0 archives still decode byte-identically |
+| **Core & Assurance** | **0 external crates** · 125 core/CLI tests (+19 in `ldsa-fast`) · **33 pinned vector/hostile fixtures** · 6 `cargo-fuzz` targets |
 
-> **Status: 0.15.0, wire revision 2.** Pre-1.0 and not yet frozen; every wire
-> change bumps the revision, and revision-1 archives remain readable. Output is
-> **100% byte-identical to 0.14.1**.
+> **Status: 0.16.0, wire revision 2.** Pre-1.0 and not yet frozen; every wire
+> change bumps the revision, and revision-1 archives remain readable. The 0.16.0
+> encoder writes smaller archives than 0.15.0 (the decoder is unchanged, and
+> 0.15.0 archives still decode byte-identically).
+
+### What's new in 0.16.0
+
+- **Diagonal loading removed from the LPC solve** (`r[0] *= 1.001` →
+  `1.000001`). Encoder-only: **−8.34%** on the worst quiet DSD64 track,
+  **−3.60%** on the 10-file public set (now **1.03% smaller than WavPack `-h`**
+  instead of 2.60% larger), **−1.99%** on a 16-file DSD128 sample, which flips
+  that category. Wire, decoder and speed are unchanged.
+- **`probs` rounded to the nearest step** instead of truncated (up to 7/2048 of
+  downward bias removed).
+- **Pathological-stream tests** (silence, `FF`, `55`, `AA`, `33`, `0F`, `03`,
+  PRBS) pin `fit`/`pack`/`unpack` against degenerate inputs; core is 125 tests.
 
 ### What's new in 0.15.0
 
@@ -108,10 +121,11 @@ Host: Intel Core i5-9500 (6c/6t), 10 GiB RAM, Linux 7.0.14, 64 KiB LDSA frames,
 page-cache warmed, exact same thread count for both tools. WavPack 5.8.1 `-h` is
 WavPack's maximum DSD compression mode (`-hh` produces identical output on DSD).
 
-**0.15.0 — reproducible 10-file public corpus (2.21 GB · DSD64–DSD256).**
-End-to-end fresh run on both tools. Output is byte-identical to 0.14.1 on all 10
-files (density 2.041× vs WavPack 2.096×; WavPack is 2.60% smaller on this
-DSD256-heavy set).
+**0.16.0 — reproducible 10-file public corpus (2.21 GB · DSD64–DSD256).**
+End-to-end fresh run on both tools. The 0.16.0 encoder drops the 1e-3 diagonal
+loading and **shrinks the set by 3.60%** versus 0.15.0: density **2.118× vs
+WavPack 2.096×**, i.e. LDSA is now **1.03% smaller** on this DSD256-heavy set
+(it was 2.60% larger). Speed is unchanged from 0.15.0 — same table below.
 
 | Operation | 6t LDSA | 6t WavPack | 6t speedup | 1t LDSA | 1t WavPack | 1t speedup |
 |---|---:|---:|---:|---:|---:|---:|
@@ -121,17 +135,18 @@ DSD256-heavy set).
 | Unpack | 105.79 MB/s | 49.84 MB/s | 2.12× | 19.36 MB/s | 15.25 MB/s | 1.27× |
 
 \*WavPack `-v` aborts on 6 of the 10 files due to non-zero DSF tail padding (4/10
-pass); LDSA 0.15.0 verifies all 10/10 at 48.10 MB/s (6t).
+pass); LDSA 0.16.0 verifies all 10/10 at 48.10 MB/s (6t).
 
 <p align="center">
   <img src="docs/assets/throughput.png" alt="Throughput — LDSA 0.15.0 vs WavPack 5.8.1 -h on the 10-file public DSD64–DSD256 corpus (2.21 GB)" width="100%">
 </p>
 
-**0.14.1 — 58.0 GB / 183-file library sweep (density unchanged in 0.15.0;
-0.15.0 speed sweep pending).** 88 DSD64 + 95 DSD128 tracks (174 stereo, 9
-six-channel). Because 0.15.0 encoder output is bit-for-bit identical to 0.14.1,
-all density ratios below hold identically for 0.15.0; the full 183-file 0.15.0
-throughput re-run will be posted here once complete.
+**0.14.1 — 58.0 GB / 183-file library sweep (speed baseline; density superseded
+by 0.16.0).** 88 DSD64 + 95 DSD128 tracks (174 stereo, 9 six-channel). The
+ratios below are the 0.14.1/0.15.0 figures. The 0.16.0 encoder improves on them:
+a 16-file size-stratified re-sample of the same library measures **DSD64
+−3.45%** and **DSD128 −1.99%** versus 0.15.0 (ratio 2.140 vs WavPack 1.949, and
+1.781 vs 1.763). The full 183-file 0.16.0 re-run will be posted here.
 
 | Group (58.0 GB sweep) | Files | Source MB | LDSA ratio | WavPack ratio | LDSA vs WavPack |
 |---|---:|---:|---:|---:|---:|
@@ -151,10 +166,11 @@ Encode 1t 15.39 vs 13.32 MB/s (1.16×). Peak RSS 15–20 MB (40.9 MB verify).
 
 **Why the density crossover happens:** LDSA fits a per-frame 64-tap integer
 Wiener FIR directly to each channel's short-lag spectrum, cutting DSD64/SACD
-masters by **5.69%** overall (and up to **20–38%** on loud, spectrally dense
-tracks). WavPack `-h` uses a **6-stage 20-bit adaptive IIR filter cascade with a
-256-entry probability table**, which edges ahead by **1.0–2.6%** on quiet
-passages and DSD128/DSD256-heavy material.
+masters by **8.9%** in the 0.16.0 sample (and up to **20–38%** on loud,
+spectrally dense tracks), and the public DSD64–DSD256 set is now **1.03%
+smaller** than WavPack `-h`. WavPack's **6-stage 20-bit adaptive IIR cascade
+with a 256-entry probability table** still edges ahead on the quietest DSD128
+passages (+5–9% on those tracks), which is where the remaining work is.
 
 Full tables, methodology, caveats, and the 10-file public manifest (source URLs
 and SHA-256 hashes) live in

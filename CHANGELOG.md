@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.16.0 — 2026-12-11
+
+Density release. **Wire revision 2 is unchanged and the decoder is untouched**;
+the encoder now fits better weights, so `.ldsa` output changes (smaller) and
+fixtures regenerate.
+
+- **Drop the 1e-3 diagonal loading (1e-6 now).** `lpc_full` multiplied `r[0]` by
+  1.001 before Levinson. That regularisation is ~1000x the conditioning the
+  data needs, and on the near-null directions a 5th-order shaper creates it
+  biased the solve away from the least-squares optimum. End-to-end `ldsa pack`:
+  **-8.34%** on the worst quiet DSD64 track, -6.73% and -6.92% on the next two,
+  -1.54% on a dense DSD64 file, -1.98% on a DSD128 loser, -5.9% to -6.8% on
+  the DSD128 rock tracks.
+- **10-file public corpus (2.21 GB, DSD64–DSD256): -3.60%.** Density 2.0414x ->
+  **2.1176x**; the set was 2.67% larger than WavPack `-h` and is now **1.03%
+  smaller**. The six DSD256 files move from 0.96–4.22% behind to 0.15–2.68%
+  ahead, and soundliaison-someday from 4.10% behind to 1.79% ahead.
+- **Category samples (16 files per rate, size-stratified):** DSD64 **-3.45%**
+  (size -8.9% versus WavPack, was -5.7%), DSD128 **-1.99%** (size -1.0% versus
+  WavPack, was +1.0%). The full 183-file re-run is still pending.
+- **25-file stress sample (8.09 GB): -4.16%**, every file smaller; the sample's
+  WavPack position moves from -2.67% to -6.73%.
+- **`probs` rounding.** The stored `p11 / 8` is rounded instead of truncated, so
+  the transmitted byte no longer biases every bin downward by up to 7/2048.
+- **Tests.** New `tests/pathological.rs` runs silence, `FF`, `55`, `AA`, `33`,
+  `0F`, `03` and PRBS through `fit`, `fit_sampled`, `pack` and `unpack`; core is
+  now 125 tests.
+- **Unchanged:** encode, verify, audit and unpack speed (3.03 s vs 3.13 s at 6t
+  on a 136 MB file; CPU 553–566%), and old 0.15.0 archives still audit and
+  unpack byte-identically.
+
 ## 0.15.0 — 2026-12-11
 
 Throughput release. **No wire change and no output change:** `.ldsa` stays at

@@ -1,17 +1,38 @@
 # LDSA benchmarks
 
-**Reference runs: 2026-12-10 (LDSA 0.14.1, 183-file library sweep) and
-2026-12-11 (LDSA 0.15.0, 10-file public matrix) · WavPack 5.8.1**
+**Reference runs: 2026-12-10 (LDSA 0.14.1, 183-file library sweep), 2026-12-11
+(LDSA 0.15.0, 10-file public matrix) and 2026-12-11 (LDSA 0.16.0, density
+re-runs) · WavPack 5.8.1**
 
 This page publishes the aggregate result of a reference sweep over a private
 DSD library, plus a separate 10-file public corpus. The private corpus is not
 distributable, so its per-file rows and track names are withheld. Only aggregate
 density, throughput and integrity are shown for it.
 
-0.15.0 is a throughput release whose encoder output is byte-identical to 0.14.1,
-so the library density table below still describes 0.15.0 exactly. The 183-file
-throughput rows are the 0.14.1 baseline; the fresh 0.15.0 throughput numbers are
-in the 10-file public matrix.
+0.16.0 changes encoder output (smaller; wire revision 2 and the decoder are
+unchanged), so the library density table below is the 0.14.1/0.15.0 baseline.
+The 0.16.0 section gives the measured re-runs: the 10-file public set, a
+25-file stress sample, and 16-file per-category samples. The full 183-file
+0.16.0 sweep is pending.
+
+## 0.16.0 — encoder density change
+
+One encoder-side change: `r[0] *= 1.001` → `1.000001` in the Levinson fit, plus
+`p11 / 8` rounded instead of truncated. Wire revision 2, decoder unchanged,
+speed unchanged (3.03 s vs 3.13 s at 6t on a 136 MB file; 553–566% CPU).
+
+| Corpus | Source | 0.15.0 → 0.16.0 | LDSA smaller than WavPack `-h` |
+|---|---:|---:|---:|
+| 10-file public set (DSD64–DSD256) | 2.21 GB | **−3.60%** | **1.03%** (was 2.67% bigger) |
+| 183-library DSD64 sample (16 files, size-stratified) | 1.68 GB | **−3.45%** | **8.9%** (was 5.7%) |
+| 183-library DSD128 sample (16 files, size-stratified) | 3.27 GB | **−1.99%** | **1.0%** (was 1.0% bigger) |
+| 25-file stress sample (DSD64/128, 2× 6ch) | 8.09 GB | **−4.16%** | **6.7%** (was 2.7%) |
+
+Per-file spread in the stress sample: quiet DSD64 −6.7 to −9.5%, dense DSD64
+−0.6 to −2.6%, quiet DSD128 −1.7 to −2.0%, DSD128 rock −5.9 to −6.8%,
+six-channel −3.7 to −5.4%. Every one of the 35 measured files got smaller.
+The remaining defeat is quiet DSD128: the worst track is still 9.2% behind
+WavPack (was 11.4%).
 
 ## Corpus
 

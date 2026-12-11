@@ -7,7 +7,7 @@ cargo test --release
 ```
 
 The workspace runs the core unit tests, the conformance test and the CLI tests.
-The current count is **123 passed, 1 ignored** (the ignored test is a CRC
+The current count is **125 passed, 1 ignored** (the ignored test is a CRC
 throughput probe; run it deliberately with `cargo test -- --ignored`).
 
 ## What is covered
