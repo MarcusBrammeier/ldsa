@@ -106,7 +106,14 @@ jobs:
           shopt -s nullglob
           arcs=(dist/*.tar.gz dist/*.zip)
           (cd dist && sha256sum "${arcs[@]#dist/}" > SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" \
-            --title "LDSA $v" \
-            --notes-file "docs/RELEASE-NOTES-${v}.md" \
-            "${arcs[@]}" dist/SHA256SUMS
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${arcs[@]}" dist/SHA256SUMS --clobber
+            gh release edit "$GITHUB_REF_NAME" \
+              --title "LDSA $v" \
+              --notes-file "docs/RELEASE-NOTES-${v}.md"
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              --title "LDSA $v" \
+              --notes-file "docs/RELEASE-NOTES-${v}.md" \
+              "${arcs[@]}" dist/SHA256SUMS
+          fi
