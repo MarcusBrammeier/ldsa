@@ -2749,7 +2749,7 @@ fn encode_core_mode(
     let pb = container.sb.payload_bytes as usize;
     // The per-channel prefix is `[tag u8][len]` inside a FIR body and `[len]`
     // inside a k=8 blob, so a channel needs `1 + 2 + payload_bytes` bytes at
-    // most. A 65,536-byte DSD512 frame cannot describe that in a u16, and
+    // most. A 65,536-byte DSD1024 frame cannot describe that in a u16, and
     // claiming otherwise silently truncated the length to zero. Widen the
     // prefix and say so in FLAG_BLOB_LEN32.
     let wide = compress && pb.saturating_add(FIR_CHANNEL_PREFIX) > u16::MAX as usize;
@@ -3701,9 +3701,10 @@ fn validate_superblock_fields(sb: &Superblock, bytes: &[u8]) -> Result<(), Strin
         return Err("superblock says zero channels".into());
     }
     // Caps that keep a header from demanding an allocation the file cannot
-    // justify. The spec caps `payload_bytes` at 65,536 (a DSD512 frame); a
-    // compressed frame of one byte could otherwise ask for gigabytes here. The
-    // widest speaker layout is six channels, and eight leaves room for 7.1.
+    // justify. The spec caps `payload_bytes` at 65,536 (an 11.6 ms DSD1024
+    // frame); a one-byte compressed frame could otherwise ask for gigabytes
+    // here. The widest speaker layout is six channels, and eight leaves room
+    // for 7.1.
     if sb.payload_bytes > 65_536 {
         return Err(format!(
             "payload_bytes {} exceeds the 65,536 maximum",

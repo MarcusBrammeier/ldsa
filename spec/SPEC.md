@@ -88,9 +88,9 @@ project use a multiple of 4,096 and at most 65,536; readers must accept any
 value in `1..=65,536`. The DSF adapter
 always emits 4,096-byte blocks per channel regardless of the frame size. The
 `archive` writer uses 65,536 bytes - the cap - at every rate (186 ms at DSD64,
-93 ms at DSD128, 46 ms at DSD256, 23 ms at DSD512), which measured 1.05-2.34%
-smaller than the 23 ms ladder (8192/16384/32768 bytes) on real library
-tracks, with no decode cost. A smaller frame is a legitimate writer choice when
+93 ms at DSD128, 46 ms at DSD256, 23 ms at DSD512, 11.6 ms at DSD1024), which
+measured 1.05-2.34% smaller than the 23 ms ladder (8192/16384/32768 bytes) on
+real library tracks, with no decode cost. A smaller frame is a legitimate writer choice when
 edit or concealment granularity matters more than bytes: `--frame-bytes 8192`
 selects that granularity. A frame may hold several DSF blocks: DSF block `b` is frame `b/M`,
 sub-block `b%M`, where `M = payload_bytes / 4096`.

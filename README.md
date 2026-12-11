@@ -25,7 +25,7 @@
 ---
 
 **LDSA** (*Leviathan Delta-Sigma Audio*) is a **lossless 1-bit PDM (DSD) codec
-and archival container** for `.dsf` and `.dff` masters (DSD64–DSD512, stereo and
+and archival container** for `.dsf` and `.dff` masters (DSD64–DSD1024, stereo and
 multichannel).
 
 Raw DSD files have no frame checksums, no seek index, and no canonical audio
@@ -240,7 +240,7 @@ cargo build --release
 
 - [ ] Freeze the current wire revision and stop adding framing changes.
 - [ ] Ship an independent clean-room decoder that passes the vector matrix.
-- [ ] Run the benchmark sweep on ARM64 hardware and on DSD512 material.
+- [ ] Run the benchmark sweep on ARM64 hardware and on DSD512/DSD1024 material.
 - [x] Vector matrix for 64 KiB, footer, fast-start, multi-channel, non-byte
   tails, and hostile fixtures.
 - [x] Revision-1 compatibility corpus.
