@@ -49,6 +49,10 @@ three decoders round-trip such a model exactly as `pack` encodes it. The wire
 decoder already rejected 0 in `FirModel::from_bytes`; the new test exercises
 `unpack`, `unpack_pair_into` and `unpack_quad_into`.
 
+WavPack 5.8.1 on the same track, measured the same way: `wvunpack --threads=1`
+**16.2 MB/s**, default multithreaded **45.4 MB/s**. So the new decoder is
+**1.71×** WavPack single-threaded and **3.08×** at 6 threads.
+
 ### Dead, with numbers
 
 **Balanced add tree in `ByteLut::predict`.** The review called the left-to-right
