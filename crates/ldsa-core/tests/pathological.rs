@@ -63,6 +63,11 @@ fn silence_and_square_waves_compress() {
     ] {
         let m = fir::fit(&p);
         let blob = fir::pack(&p, &m);
-        assert!(blob.len() < p.len() / 2, "{name}: {} bytes for {} raw", blob.len(), p.len());
+        assert!(
+            blob.len() < p.len() / 2,
+            "{name}: {} bytes for {} raw",
+            blob.len(),
+            p.len()
+        );
     }
 }
