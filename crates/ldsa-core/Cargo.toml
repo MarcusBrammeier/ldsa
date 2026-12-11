@@ -1,6 +1,6 @@
 [package]
 name = "ldsa-core"
-version = "0.16.0"
+version = "0.17.0"
 edition = "2021"
 rust-version = "1.87"
 description = "Reference container and scalar codec for LDSA 1-bit delta-sigma audio"

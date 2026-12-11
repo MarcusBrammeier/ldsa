@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.17.0 — 2026-12-11
+
+Decode release. **Wire revision 2 is unchanged and the encoder is untouched:**
+0.17.0 writes byte-identical archives to 0.16.0, and 0.16.0 archives decode
+byte-identically.
+
+- **`ScaledLut`.** The per-frame `bin_scale` is folded into the 8×256 byte-LUT,
+  so decode's bin is `(|sum| >> 16)` and the multiply leaves the per-bit
+  critical path. Exact: `|pred| ≤ 8192`, `scale ≤ 65535`, max `536.8M < i32::MAX`.
+- **8-byte range-decoder refill.** `RangeDecoder` keeps a `u64` lookahead
+  instead of `u32`, halving `fill()` calls; `fill` is `#[cold]`.
+- **Four-chain cross-frame decode.** New `fir::unpack_quad_into` decodes two
+  stereo frames (four tag-2 chains) in one loop;
+  `frame::decode_frame_image_pair_into` selects it when both bodies are all
+  tag-2, and `ldsa-fast` workers take a second already-queued frame. Every other
+  shape falls back to the single-frame decoder.
+- **Measured (i5-9500, 136.0 MB DSD64, medians of 5):** unpack 1t 6.343 → 4.907 s
+  (**21.4 → 27.7 MB/s**, −22.6%); 6t 1.222 → 0.972 s (**111 → 140 MB/s**, best
+  151); audit 1t −22.0%; DSD128 unpack 1t −22.1%. WavPack 5.8.1 on the same
+  track: 16.2 MB/s at 1 thread, 45.4 MB/s multithreaded (**1.71× / 3.08×**).
+- **API:** new public `unpack_quad_into` / `decode_frame_image_pair_into`; a
+  hand-built `FirModel { bin_scale: 0 }` keeps the prediction sign.
+- **Tests:** 126 core/CLI tests, 18 `ldsa-fast` tests, clippy clean. Decode is
+  byte-identical across 1t, 6t, scalar and paired paths.
+
 ## 0.16.0 — 2026-12-11
 
 Density release. **Wire revision 2 is unchanged and the decoder is untouched**;

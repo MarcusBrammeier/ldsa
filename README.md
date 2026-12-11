@@ -34,18 +34,33 @@ predictor and range coder**, wraps it in independent CRC-32C frames with O(1)
 seek and a format-agnostic SHA-256 `HASH`, and ships the entire reference core
 and CLI in **zero-dependency Rust** (`MIT OR Apache-2.0`).
 
-| | Measured (0.15.0 speeds, unchanged in 0.16.0, vs WavPack 5.8.1 `-h` · 6c i5-9500 · Linux 7.0.14) |
+| | Measured (0.16.0 speeds; 0.17.0 decode on a 136 MB DSD64 track · 6c i5-9500 · Linux 7.0.14) |
 |---|---|
 | **Throughput (6t, 0.15.0 public set)** | **2.12× encode** (`96.8` vs `45.6 MB/s`) · **2.13× verify** (`48.2 MB/s`) · **1.98× audit** (`96.9 MB/s`) · **2.12× unpack** (`105.8 MB/s`) |
 | **Throughput (1t, 0.15.0 public set)** | **1.46× encode** (`20.2` vs `13.8 MB/s`) · **1.36× verify** (`9.9 MB/s`) · **1.27× audit / unpack** (`19.3 / 19.4 MB/s`) |
+| **Decode (0.17.0)** | **27.7 MB/s unpack at 1t · 140 MB/s at 6t** on a 136 MB DSD64 track (**−22.6% / −20.5%**), **1.71× / 3.08×** WavPack 5.8.1; audit −22.0% at 1t |
 | **Density (0.16.0)** | **−8.9% smaller on DSD64/SACD** (16-file sample; was −5.7%) · DSD128 **−1.0%** (was +1.0%) · public DSD64–DSD256 set **−1.03%** (was +2.7%) · full 183-file re-run pending |
-| **Determinism & Integrity** | **Deterministic** within a release · **10/10** public and **183/183** library verified (incl. non-zero DSF tail padding where `wavpack -v` aborts) · 0.15.0 archives still decode byte-identically |
-| **Core & Assurance** | **0 external crates** · 125 core/CLI tests (+18 in `ldsa-fast`) · **33 pinned vector/hostile fixtures** · 6 `cargo-fuzz` targets |
+| **Determinism & Integrity** | **Deterministic** within a release · **10/10** public and **183/183** library verified (incl. non-zero DSF tail padding where `wavpack -v` aborts) · 0.16.0 archives still decode byte-identically |
+| **Core & Assurance** | **0 external crates** · 126 core/CLI tests (+18 in `ldsa-fast`) · **33 pinned vector/hostile fixtures** · 6 `cargo-fuzz` targets |
 
-> **Status: 0.16.0, wire revision 2.** Pre-1.0 and not yet frozen; every wire
-> change bumps the revision, and revision-1 archives remain readable. The 0.16.0
-> encoder writes smaller archives than 0.15.0 (the decoder is unchanged, and
-> 0.15.0 archives still decode byte-identically).
+> **Status: 0.17.0, wire revision 2.** Pre-1.0 and not yet frozen; every wire
+> change bumps the revision, and revision-1 archives remain readable. 0.17.0 is
+> a decode release: archives are byte-identical to 0.16.0 and 0.16.0 archives
+> decode byte-identically.
+
+### What's new in 0.17.0
+
+- **Decode is 20–23% faster, wire and encoder unchanged.** `ScaledLut` folds
+  `bin_scale` into the decode table, the range decoder refills 8 bytes at a
+  time, and two stereo frames decode as four lockstep chains. Unpack **21.4 →
+  27.7 MB/s** at 1 thread and **111 → 140 MB/s** at 6 threads; audit −22% at 1t.
+  That is **1.71× / 3.08×** WavPack 5.8.1 for unpack on the same track.
+- New public `fir::unpack_quad_into` and
+  `frame::decode_frame_image_pair_into`; a hand-built `FirModel` with
+  `bin_scale = 0` now keeps the prediction sign.
+- **Density is 0.16.0's:** encoder output is byte-identical (public 10-file set
+  **−3.60%**, **1.03% smaller than WavPack `-h`**). The full 0.17.0 sweeps are
+  in progress.
 
 ### What's new in 0.16.0
 
@@ -125,7 +140,9 @@ WavPack's maximum DSD compression mode (`-hh` produces identical output on DSD).
 End-to-end fresh run on both tools. The 0.16.0 encoder drops the 1e-3 diagonal
 loading and **shrinks the set by 3.60%** versus 0.15.0: density **2.118× vs
 WavPack 2.096×**, i.e. LDSA is now **1.03% smaller** on this DSD256-heavy set
-(it was 2.67% larger). Speed is unchanged from 0.15.0 — same table below.
+(it was 2.67% larger). Speed is unchanged from 0.15.0 except decode: 0.17.0's
+decoder measures **27.7 MB/s at 1t / 140 MB/s at 6t** on a 136 MB DSD64 track
+and the fresh 10-file run is in progress.
 
 | Operation | 6t LDSA | 6t WavPack | 6t speedup | 1t LDSA | 1t WavPack | 1t speedup |
 |---|---:|---:|---:|---:|---:|---:|

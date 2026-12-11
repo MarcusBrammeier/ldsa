@@ -15,5 +15,5 @@ Include the file or a minimal reproducer, the exact command, the crate and
 Rust version, and what you expected versus what happened. Do not attach
 copyrighted audio; a synthetic file or a byte-level description is enough.
 
-Supported versions: the latest published minor release (currently 0.16.x). Fixes are issued as a patch
+Supported versions: the latest published minor release (currently 0.17.x). Fixes are issued as a patch
 release on the current wire revision; the wire is never changed in a patch.
