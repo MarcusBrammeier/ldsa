@@ -42,6 +42,13 @@ byte-LUT loop it was 0.907× a pair loop; with the scaled LUT and 64-bit refill
 it is 0.725× two pair loops, because two chains alone no longer saturate the
 issue ports.
 
+API edge case: a hand-built `FirModel { bin_scale: 0, .. }` used to lose the
+prediction's sign in the scaled table (`0 * pred` is 0). `ScaledLut` now clamps
+the scale to 1 — the identity for the bin shift, since |pred| < 2^16 — so all
+three decoders round-trip such a model exactly as `pack` encodes it. The wire
+decoder already rejected 0 in `FirModel::from_bytes`; the new test exercises
+`unpack`, `unpack_pair_into` and `unpack_quad_into`.
+
 ### Dead, with numbers
 
 **Balanced add tree in `ByteLut::predict`.** The review called the left-to-right
@@ -68,9 +75,19 @@ shape the shipped encoders never produce.
 **AVX2 shift-count setup inside the loop.** The review said
 `count_pairs_avx2` recomputes `_mm_cvtsi32_si128` per iteration. Disassembly of
 the release build shows both `vmovd` shift counts hoisted before the loop, and
-LLVM uses `vpsrlvq`. Also, a fit/pack split of the fast encoder on 30×64 KiB
-channels: **fit 58.3%, pack 41.7%**, so any pack-side horizontal-reduction work
-is bounded by ~4% of encode even if it halved pack.
+LLVM uses `vpsrlvq`.
+
+**The 58.3% fit share.** That figure came from timing `fit()` (stride 1,
+empirical), which runs 14.6 MB/s; the streaming encoder calls
+`fit_sampled(payload, 16)`, which runs 143–150 MB/s. Measured against
+`pack_fused` on the same 64 KiB channels, the real split is **fit 14.2%, pack
+85.8%** on both DSD64 and DSD128. There is also no `LDSA_PHASE` environment
+variable in 0.16.x — `format::phase::on()` is hardcoded `false`. Inside
+`fit_sampled` (~0.46 ms per channel), the LPC autocorrelation is ~0.22 ms and
+the sampled prediction pass ~0.22 ms; `reverse_bits` is a fraction of the
+latter, so deleting it entirely is ~1% of encode. A 4-lag / Harley-Seal
+autocorrelation is bounded by LPC's 6.8% share. If encode becomes the target,
+`pack_fused` is the only thing worth touching.
 
 ### Not testable here
 

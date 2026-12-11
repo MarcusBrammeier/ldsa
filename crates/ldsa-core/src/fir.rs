@@ -167,7 +167,13 @@ struct ScaledLut {
 
 impl ScaledLut {
     fn new(w: &[i8; TAPS], scale: u16) -> Self {
-        let scale = scale as i32;
+        // A hand-built `FirModel` can carry `bin_scale = 0` even though
+        // `FirModel::from_bytes` rejects it on the wire. `bin_of(pred, 0)` is
+        // always bin 0 and still uses the sign of `pred`, so a zero scale must
+        // not erase the sign here: `scale * pred` would collapse to 0 and
+        // decode every bit against bit 0. One is the identity for the bin
+        // shift because |pred| <= 8192 < 2^16, exactly like `probs.max(1)`.
+        let scale = scale.max(1) as i32;
         let mut lut = [0i32; WINDOWS * 256];
         for win in 0..WINDOWS {
             let base = win * 256;
@@ -1022,6 +1028,57 @@ mod pred_parity_tests {
                 }
                 hist = (hist << 1) | bit_at(&words, t) as u64;
             }
+        }
+    }
+
+    /// A hand-built model can carry `bin_scale = 0` even though the wire format
+    /// rejects it. `bin_of(pred, 0)` is always bin 0 but still uses the sign of
+    /// `pred`, so all three decoders must reproduce `pack`, which uses the
+    /// unscaled prediction's sign.
+    #[test]
+    fn zero_bin_scale_round_trips_through_all_three_decoders() {
+        let m = FirModel {
+            weights: weight_sets()[3],
+            bin_scale: 0,
+            probs: core::array::from_fn(|i| (9 + i * 13) as u8),
+        };
+        let payloads: Vec<Vec<u8>> = (0..4).map(|k| payload(8192, 0xABCD ^ k as u64)).collect();
+        let blobs: Vec<Vec<u8>> = payloads.iter().map(|p| pack(p, &m)).collect();
+
+        for (p, b) in payloads.iter().zip(&blobs) {
+            assert_eq!(unpack(b, p.len(), &m).unwrap(), *p);
+        }
+        let b = |k: usize| blobs[k].as_slice();
+        let mut out0 = Vec::new();
+        let mut out1 = Vec::new();
+        unpack_pair_into(
+            b(0),
+            b(1),
+            payloads[0].len(),
+            &m,
+            &m,
+            &mut out0,
+            &mut out1,
+            false,
+        )
+        .unwrap();
+        assert_eq!(out0, payloads[0]);
+        assert_eq!(out1, payloads[1]);
+
+        let mut outs: [Vec<u8>; 4] = std::array::from_fn(|_| Vec::new());
+        let (l, r) = outs.split_at_mut(2);
+        let (a0, a1) = l.split_at_mut(1);
+        let (b0, b1) = r.split_at_mut(1);
+        unpack_quad_into(
+            [b(0), b(1), b(2), b(3)],
+            payloads[0].len(),
+            [&m, &m, &m, &m],
+            [&mut a0[0], &mut a1[0], &mut b0[0], &mut b1[0]],
+            false,
+        )
+        .unwrap();
+        for k in 0..4 {
+            assert_eq!(outs[k], payloads[k], "quad channel {k}");
         }
     }
 
