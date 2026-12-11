@@ -164,6 +164,8 @@ Encode 1t 15.39 vs 13.32 MB/s (1.16×). Peak RSS 15–20 MB (40.9 MB verify).
   <img src="docs/assets/density.png" alt="Compression Density — LDSA vs WavPack -h across DSD64, DSD128, 6ch, and the public set" width="100%">
 </p>
 
+*Chart is the 0.15.0 encoder; the 0.16.0 density numbers are in the tables above.*
+
 **Why the density crossover happens:** LDSA fits a per-frame 64-tap integer
 Wiener FIR directly to each channel's short-lag spectrum, cutting DSD64/SACD
 masters by **8.9%** in the 0.16.0 sample (and up to **20–38%** on loud,
