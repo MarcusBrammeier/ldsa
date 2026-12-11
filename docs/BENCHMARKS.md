@@ -89,10 +89,10 @@ byte comparison). WavPack uses 367–409% CPU and 15.2–16.9 MB peak RSS.
   count.
 - Ratios are whole-file and include container/tag overhead where present.
 - This is a single run per configuration; no repeats or A/A control.
-- **Mixed timestamps:** the 183-file WavPack 5.8.1 rows are carried over from the
-  2026-12-10 sweep — same binary, same host, same corpus. Only the LDSA rows in
-  that aggregate were re-measured for 0.15.0; the 10-file matrix was measured
-  end to end on 2026-12-11.
+- **Mixed timestamps:** every 183-file row on this page is the 2026-12-10
+  0.14.1 sweep — same WavPack binary, same host, same corpus — and the 0.15.0
+  re-run is still pending. The 10-file matrix was measured end to end on
+  2026-12-11; its encoder output is byte-identical to 0.14.1.
 
 ## Caveats
 
@@ -174,8 +174,8 @@ files where both tools verify at 1 thread, LDSA is 9.87 vs 7.25 MB/s (1.36×).
 
 WavPack verify covers only 4 of 10 files. It aborts on the six Noque files
 because their final DSF block has non-zero tail padding; LDSA verifies all 10.
-The `32.20` LDSA figure is the 10-file aggregate; `33.0 / 23.3` is the matched
-4-file comparison, not a ratio of `32.20 / 23.32`.
+LDSA verifies all ten files at `48.10` MB/s (6t); `48.21 / 22.59` is the matched
+4-file comparison, not a ratio of the 10-file totals.
 
 ### Integrity
 
