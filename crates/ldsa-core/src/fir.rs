@@ -294,10 +294,12 @@ pub(crate) fn lpc_full(words: &[u64], n: usize, p: usize) -> (Vec<f64>, Vec<f64>
     if r[0] <= 1e-12 {
         return (vec![0.0; p], r);
     }
-    // Diagonal loading: a 5th-order noise shaper puts near-nulls in R, and an
-    // unregularised Levinson step amplifies them into weights that quantise to
-    // garbage. 0.1% on r[0] is enough to keep the solve well behaved.
-    r[0] *= 1.001;
+    // Diagonal loading: a 5th-order noise shaper puts near-nulls in R. A 1e-6
+    // floor keeps the recursion off an exact zero without biasing the solve;
+    // 1e-3 measured at -8% on the quiet DSD64 loser and about -2% on the DSD128
+    // and DSD256 categories (docs/IDEAS.md, 2026-12-11) because it shaded the
+    // near-null directions that carry the modulator's long-horizon state.
+    r[0] *= 1.000001;
     let mut a = vec![0.0f64; p + 1];
     let mut e = r[0];
     for i in 1..=p {
@@ -517,7 +519,7 @@ fn fit_into(payload: &[u8], s: &mut FitScratch, stride: usize, empirical: bool) 
             let a0 = c0[b] as f64 + 1.0;
             let a1 = c1[b] as f64 + 1.0;
             let p11 = (2048.0 * a0 / (a0 + a1)).round().clamp(8.0, 2040.0);
-            probs[b] = (p11 / 8.0).clamp(1.0, 255.0) as u8;
+            probs[b] = (p11 / 8.0).round().clamp(1.0, 255.0) as u8;
         }
         return FirModel {
             weights,
@@ -583,7 +585,7 @@ fn fit_into(payload: &[u8], s: &mut FitScratch, stride: usize, empirical: bool) 
         let a0 = c0[b] as f64 + 1.0;
         let a1 = c1[b] as f64 + 1.0;
         let p11 = (2048.0 * a0 / (a0 + a1)).round().clamp(8.0, 2040.0);
-        probs[b] = (p11 / 8.0).clamp(1.0, 255.0) as u8;
+        probs[b] = (p11 / 8.0).round().clamp(1.0, 255.0) as u8;
     }
 
     FirModel {
