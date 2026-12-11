@@ -93,6 +93,26 @@ latter, so deleting it entirely is ~1% of encode. A 4-lag / Harley-Seal
 autocorrelation is bounded by LPC's 6.8% share. If encode becomes the target,
 `pack_fused` is the only thing worth touching.
 
+### Encode probe: the coder is the bigger half, but lockstep does not pay
+
+A fourth proposal suggested tiling `pack_fused` into an AVX2 `(bin, residual)`
+pass plus a two-channel `RcState` lockstep coder. The first half is real; the
+second is not, on this CPU.
+
+Copying the kernel and replacing `st.encode(...)` with `black_box` (30×64 KiB
+channels, same models): `pack_fused` **24.2 MB/s**, kernel with coder **25.8
+MB/s**, kernel without coder **58.8 MB/s** — so `RcState::encode` is **56% of
+pack**, and predict/bin 44%. That clears the “coder ≥55%” gate.
+
+But a coder-only lockstep benchmark — precomputed `(bin, residual)` streams,
+two `RcState`s coded in a tight per-bit interleave in 4 KiB tiles — improves
+throughput by only **1.02–1.06×** (median 1.05): 45 → 47.5 MB/s of coder
+throughput. The coder is not latency-bound; two chains have nothing useful to
+overlap. Applied perfectly, that is **~2–3% of encode** (104 → ~106 MB/s), not
+the 120 MB/s the proposal needed. The L1-tiled front end would add a 512 KiB
+per-frame store-and-reload on top of that, so it is a net loss as proposed.
+Nothing here justifies holding 0.17.0; run the single sweep on 0.17.0.
+
 ### Not testable here
 
 - **NEON / dot-product and `vcntq_u8`**: this host is x86-64. The code does
