@@ -199,9 +199,12 @@ pub fn decode_frame_body(
     if sb.flags & crate::format::FLAG_FIR != 0 {
         // FIR-mode body: per channel `[tag][len][data]`. The tag lets a frame
         // fall back to verbatim or k=8 when prediction loses on that channel.
+        // Parse every channel first: two adjacent FIR channels then decode in
+        // one lockstep loop, which overlaps two dependency chains.
         let pb = sb.payload_bytes as usize;
         let mut at = 0usize;
-        for c in 0..ch {
+        let mut chans: Vec<(u8, &[u8])> = Vec::with_capacity(ch);
+        for _ in 0..ch {
             if at + prefix > body.len() {
                 return Err("fir channel tag runs past the body".into());
             }
@@ -216,7 +219,40 @@ pub fn decode_frame_body(
             if end > body.len() {
                 return Err("fir channel runs past the body".into());
             }
-            let data = &body[at..end];
+            chans.push((tag, &body[at..end]));
+            at = end;
+        }
+        if at != body.len() {
+            return Err(format!(
+                "{} trailing bytes after the fir channels",
+                body.len() - at
+            ));
+        }
+        let lsb = crate::format::walks_lsb(sb);
+        let mut c = 0usize;
+        while c < ch {
+            let (tag, data) = chans[c];
+            if tag == 2 && c + 1 < ch && chans[c + 1].0 == 2 {
+                let data1 = chans[c + 1].1;
+                if data.len() < crate::fir::MODEL_LEN || data1.len() < crate::fir::MODEL_LEN {
+                    return Err("fir channel shorter than its model".into());
+                }
+                let m0 = crate::fir::FirModel::from_bytes(&data[..crate::fir::MODEL_LEN])?;
+                let m1 = crate::fir::FirModel::from_bytes(&data1[..crate::fir::MODEL_LEN])?;
+                let (lo, hi) = out.payload.split_at_mut(c + 1);
+                crate::fir::unpack_pair_into(
+                    &data[crate::fir::MODEL_LEN..],
+                    &data1[crate::fir::MODEL_LEN..],
+                    pb,
+                    &m0,
+                    &m1,
+                    &mut lo[c],
+                    &mut hi[0],
+                    lsb,
+                )?;
+                c += 2;
+                continue;
+            }
             match tag {
                 0 => {
                     if data.len() != pb {
@@ -230,7 +266,7 @@ pub fn decode_frame_body(
                 }
                 1 => {
                     crate::codec::unpack_payload_w_into(data, pb, wide, &mut out.payload[c])?;
-                    if crate::format::walks_lsb(sb) {
+                    if lsb {
                         for b in out.payload[c].iter_mut() {
                             *b = b.reverse_bits();
                         }
@@ -247,7 +283,7 @@ pub fn decode_frame_body(
                         &m,
                         &mut out.payload[c],
                     )?;
-                    if crate::format::walks_lsb(sb) {
+                    if lsb {
                         for b in out.payload[c].iter_mut() {
                             *b = b.reverse_bits();
                         }
@@ -255,13 +291,7 @@ pub fn decode_frame_body(
                 }
                 other => return Err(format!("unknown fir codec tag {other}")),
             }
-            at = end;
-        }
-        if at != body.len() {
-            return Err(format!(
-                "{} trailing bytes after the fir channels",
-                body.len() - at
-            ));
+            c += 1;
         }
         return Ok(());
     }

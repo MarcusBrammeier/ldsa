@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.15.0 — 2026-12-11
+
+Throughput release. **No wire change and no output change:** `.ldsa` stays at
+revision 2, and the encoder writes byte-identical archives to 0.14.1 (verified
+on DSD64 stereo, DSD64 six-channel and DSD128 sources). Density is untouched.
+
+- **Encode pipeline (`ldsa-fast`).** The streaming encoder no longer stops the
+  world per batch: one persistent worker pool for the whole file, a bounded job
+  window, an ordered writer, and an `Arc`-shared payload for the hasher instead
+  of a deep copy per frame. Six-thread encode no longer idles a core
+  (483% CPU → 569–588%).
+- **Two-channel lockstep decode (`ldsa-core`).** Stereo FIR frames decode both
+  channels in one loop — two histories, two LUTs, two range decoders — so the
+  out-of-order engine overlaps both dependency chains. In the permissive crate,
+  so the reference CLI and any player built on it get the speedup too.
+- **DSF bit order fused into decode; DFF zero-copy in the encoder.** The
+  post-decode `reverse_bits` walk is gone on the paired path, and an MSB-first
+  source is no longer copied per channel.
+- **Word-wise `pack_bits`.** Eight payload bytes are one `u64`; a big-endian
+  load and a 64-bit reverse replace 64 branchy bit tests.
+- **Tests.** Eight new channel-pairing tests (mono, 3ch, 5ch, mixed-tag frames,
+  and the pair kernel in both bit orders) pin the pairing rule.
+
+Measured on the reference host: encode 6t +21–45%, single-thread decode +51–56%,
+6-thread decode +48–52%. `docs/BENCHMARKS.md` carries the current matrix.
+
 ## 0.14.1 — 2026-12-10
 
 Patch release. No wire change; `.ldsa` revision 2 and LDSAM v3 are unchanged.

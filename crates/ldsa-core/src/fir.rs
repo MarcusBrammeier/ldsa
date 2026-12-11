@@ -153,18 +153,36 @@ pub fn predicted_bit(pred: i32) -> u32 {
 /// autocorrelation, the prediction pass and the two encoder passes all read the
 /// same buffer instead of materialising a byte-per-bit `Vec` each.
 pub fn pack_bits(payload: &[u8]) -> Vec<u64> {
-    let n = payload.len() * 8;
-    let mut w = vec![0u64; n.div_ceil(64)];
-    let mut i = 0usize;
-    for &byte in payload {
-        for sh in (0..8).rev() {
-            if (byte >> sh) & 1 != 0 {
-                w[i >> 6] |= 1u64 << (i & 63);
-            }
-            i += 1;
+    let mut w = vec![0u64; (payload.len() * 8).div_ceil(64)];
+    pack_bits_into(payload, &mut w);
+    w
+}
+
+/// [`pack_bits`] into a caller-owned word buffer.
+///
+/// Eight payload bytes are exactly one word, so the bit walk collapses to a
+/// big-endian load and a 64-bit reverse: 64 bit tests become two instructions
+/// per word.
+pub fn pack_bits_into(payload: &[u8], w: &mut [u64]) {
+    let mut k = 0usize;
+    let mut it = payload.chunks_exact(8);
+    for chunk in &mut it {
+        let v = u64::from_be_bytes(chunk.try_into().unwrap()).reverse_bits();
+        if let Some(dst) = w.get_mut(k) {
+            *dst = v;
+        }
+        k += 1;
+    }
+    let rem = it.remainder();
+    if !rem.is_empty() {
+        let mut v = 0u64;
+        for (j, &b) in rem.iter().enumerate() {
+            v |= (b as u64) << (56 - 8 * j);
+        }
+        if let Some(dst) = w.get_mut(k) {
+            *dst = v.reverse_bits();
         }
     }
-    w
 }
 
 #[inline(always)]
@@ -433,15 +451,7 @@ fn fit_into(payload: &[u8], s: &mut FitScratch, stride: usize, empirical: bool) 
     let n = payload.len() * 8;
     s.words.clear();
     s.words.resize(n.div_ceil(64), 0);
-    let mut i = 0usize;
-    for &byte in payload {
-        for sh in (0..8).rev() {
-            if (byte >> sh) & 1 != 0 {
-                s.words[i >> 6] |= 1u64 << (i & 63);
-            }
-            i += 1;
-        }
-    }
+    pack_bits_into(payload, &mut s.words);
     let tl = if crate::format::phase::on() {
         Some(std::time::Instant::now())
     } else {
@@ -674,6 +684,62 @@ pub fn unpack_into(
             hist = (hist << 1) | bit as u64;
         }
         *byte = acc;
+    }
+    Ok(())
+}
+
+/// Decode two independent channel payloads in one loop.
+///
+/// Channels inside a frame share nothing — separate model, separate range
+/// decoder, separate history — so interleaving them lets an out-of-order core
+/// overlap two `predict -> range decode -> history update` chains instead of
+/// stalling on one. `lsb` builds each byte in DSF order directly, which is the
+/// same bytes `reverse_bits` would produce in a second pass.
+#[allow(clippy::too_many_arguments)]
+pub fn unpack_pair_into(
+    blob0: &[u8],
+    blob1: &[u8],
+    payload_len: usize,
+    m0: &FirModel,
+    m1: &FirModel,
+    out0: &mut Vec<u8>,
+    out1: &mut Vec<u8>,
+    lsb: bool,
+) -> Result<(), String> {
+    let lut0 = ByteLut::new(&m0.weights);
+    let lut1 = ByteLut::new(&m1.weights);
+    let mut d0 = RangeDecoder::new(blob0);
+    let mut d1 = RangeDecoder::new(blob1);
+    let mut h0 = HIST_INIT;
+    let mut h1 = HIST_INIT;
+    out0.clear();
+    out0.resize(payload_len, 0);
+    out1.clear();
+    out1.resize(payload_len, 0);
+    for (b0, b1) in out0.iter_mut().zip(out1.iter_mut()) {
+        let mut a0 = 0u8;
+        let mut a1 = 0u8;
+        for _ in 0..8 {
+            let p0 = lut0.predict(h0);
+            let p1 = lut1.predict(h1);
+            let bin0 = bin_of(p0, m0.bin_scale);
+            let bin1 = bin_of(p1, m1.bin_scale);
+            let r0 = d0.decode(m0.p11(bin0));
+            let r1 = d1.decode(m1.p11(bin1));
+            let bit0 = r0 ^ predicted_bit(p0);
+            let bit1 = r1 ^ predicted_bit(p1);
+            if lsb {
+                a0 = (a0 >> 1) | ((bit0 as u8) << 7);
+                a1 = (a1 >> 1) | ((bit1 as u8) << 7);
+            } else {
+                a0 = (a0 << 1) | bit0 as u8;
+                a1 = (a1 << 1) | bit1 as u8;
+            }
+            h0 = (h0 << 1) | bit0 as u64;
+            h1 = (h1 << 1) | bit1 as u64;
+        }
+        *b0 = a0;
+        *b1 = a1;
     }
     Ok(())
 }

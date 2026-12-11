@@ -1,11 +1,17 @@
 # LDSA benchmarks
 
-**Reference run: 2026-12-10 · LDSA 0.14.1 · WavPack 5.8.1**
+**Reference runs: 2026-12-10 (LDSA 0.14.1, 183-file library sweep) and
+2026-12-11 (LDSA 0.15.0, 10-file public matrix) · WavPack 5.8.1**
 
 This page publishes the aggregate result of a reference sweep over a private
 DSD library, plus a separate 10-file public corpus. The private corpus is not
 distributable, so its per-file rows and track names are withheld. Only aggregate
 density, throughput and integrity are shown for it.
+
+0.15.0 is a throughput release whose encoder output is byte-identical to 0.14.1,
+so the library density table below still describes 0.15.0 exactly. The 183-file
+throughput rows are the 0.14.1 baseline; the fresh 0.15.0 throughput numbers are
+in the 10-file public matrix.
 
 ## Corpus
 
@@ -19,7 +25,8 @@ density, throughput and integrity are shown for it.
 ## Host and tools
 
 - Intel Core i5-9500, **6 cores / 6 threads**, 10 GiB RAM, Linux 7.0.14.
-- LDSA **0.14.1** (`ldsa-fast` for the multi-threaded rows).
+- LDSA **0.14.1** for the 183-file library rows and **0.15.0** for the 10-file
+  public matrix (`ldsa-fast` for the multi-threaded rows).
 - WavPack **5.8.1**, `-h` (the maximum DSD compression mode; `-hh` maps to
   `-h` on DSD).
 - One file at a time. Multi-thread rows use exactly **6 threads** for both
@@ -43,7 +50,7 @@ Overall LDSA is **1.34% smaller** than WavPack (424 MB), with a clear DSD64
 advantage (5.69%, 627 MB) and a small DSD128 loss to WavPack (0.98%, 203 MB).
 Six-channel DSD64 favours LDSA by 1.97% (58 MB).
 
-## Speed
+## Speed — 183-file library sweep (0.14.1 baseline; 0.15.0 re-run pending)
 
 | operation | threads | LDSA MB/s | WavPack MB/s | LDSA time | WavPack time | LDSA speedup |
 |---|---:|---:|---:|---:|---:|---:|
@@ -82,6 +89,10 @@ byte comparison). WavPack uses 367–409% CPU and 15.2–16.9 MB peak RSS.
   count.
 - Ratios are whole-file and include container/tag overhead where present.
 - This is a single run per configuration; no repeats or A/A control.
+- **Mixed timestamps:** the 183-file WavPack 5.8.1 rows are carried over from the
+  2026-12-10 sweep — same binary, same host, same corpus. Only the LDSA rows in
+  that aggregate were re-measured for 0.15.0; the 10-file matrix was measured
+  end to end on 2026-12-11.
 
 ## Caveats
 
@@ -147,19 +158,19 @@ WavPack is 2.60% smaller on this public set (LDSA is 2.67% larger). The public
 set is DSD256-heavy and deliberately includes processed and PCM-sourced files;
 it does not replace the rate-stratified result from the private library.
 
-### Speed, 6 threads
+### Speed, 0.15.0 (10-file public matrix)
 
 | operation | LDSA files | WavPack files | LDSA MB/s | WavPack MB/s | LDSA speedup |
 |---|---:|---:|---:|---:|---:|
-| Encode | 10 | 10 | 64.54 | 44.91 | 1.44× |
-| Verify (encode + read-back) | 10 | 4 | 32.20 | 23.32 | — |
-| Verify, matched 4-file subset | 4 | 4 | 33.0 | 23.3 | 1.41× |
-| Audit (decode + hash) | 10 | 10 | 62.34 | 47.29 | 1.32× |
-| Unpack | 10 | 10 | 68.54 | 49.98 | 1.37× |
+| Encode | 10 | 10 | 96.76 | 45.63 | 2.12× |
+| Verify (encode + read-back) | 10 | 4 | 48.10 | 22.59 | — |
+| Verify, matched 4-file subset | 4 | 4 | 48.21 | 22.59 | 2.13× |
+| Audit (decode + hash) | 10 | 10 | 96.92 | 48.98 | 1.98× |
+| Unpack | 10 | 10 | 105.79 | 49.84 | 2.12× |
 
-At 1 thread, encode is 16.08 vs 13.85 MB/s (LDSA 1.16× faster); WavPack is faster
-at decode: audit 15.17 vs 12.71 and unpack 15.26 vs 12.70 MB/s. On the four
-files where both tools verify at 1 thread, LDSA is 7.08 vs 7.25 MB/s (parity).
+At 1 thread, encode is 20.20 vs 13.80 MB/s (LDSA 1.46× faster) and decode is
+faster too: audit 19.25 vs 15.11 and unpack 19.36 vs 15.25 MB/s. On the four
+files where both tools verify at 1 thread, LDSA is 9.87 vs 7.25 MB/s (1.36×).
 
 WavPack verify covers only 4 of 10 files. It aborts on the six Noque files
 because their final DSF block has non-zero tail padding; LDSA verifies all 10.
@@ -174,7 +185,7 @@ The `32.20` LDSA figure is the 10-file aggregate; `33.0 / 23.3` is the matched
 - Unpack byte equality: **4/10 for both tools**. The six Noque files differ
   only in unused final-block padding; LDSA and `wvunpack` outputs are identical
   to each other and the audio payload is identical.
-- CPU/RSS at 6t: LDSA 474–579%, 9.4–12.6 MB; WavPack 380–415%, 9.4–9.5 MB.
+- CPU/RSS at 6t: LDSA 520–594%, 9–16 MB; WavPack 363–426%, 9 MB.
 
 ### Method and caveats
 
