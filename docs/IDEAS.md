@@ -15,7 +15,7 @@ measured on the i5-9500 host, 0.16.1 binaries, the Supertramp DSD64 track
 (136.0 MB, 961 frames) and the Pink Floyd DSD128 track (85.9 MB archive), unless
 stated otherwise. Encoder output is byte-identical throughout.
 
-### Landed in the working tree (uncommitted): decode, −20 to −23%
+### Committed on `perf/decode-chain` (local): decode, −20 to −23%
 
 | change | file |
 |---|---|
