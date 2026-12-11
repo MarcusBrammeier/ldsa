@@ -111,9 +111,9 @@ byte comparison). WavPack uses 367–409% CPU and 15.2–16.9 MB peak RSS.
 - Ratios are whole-file and include container/tag overhead where present.
 - This is a single run per configuration; no repeats or A/A control.
 - **Mixed timestamps:** every 183-file row on this page is the 2026-12-10
-  0.14.1 sweep — same WavPack binary, same host, same corpus — and the 0.15.0
+  0.14.1 sweep — same WavPack binary, same host, same corpus — and the 0.16.0
   re-run is still pending. The 10-file matrix was measured end to end on
-  2026-12-11; its encoder output is byte-identical to 0.14.1.
+  2026-12-11; its 0.16.0 encoder output is 3.60% smaller than 0.15.0.
 
 ## Caveats
 
@@ -178,6 +178,10 @@ Ratios are whole-file source/encoded. **WavPack smaller by** is
 WavPack is 2.60% smaller on this public set (LDSA is 2.67% larger). The public
 set is DSD256-heavy and deliberately includes processed and PCM-sourced files;
 it does not replace the rate-stratified result from the private library.
+
+**0.16.0 re-run on the same 10 files:** LDSA **2.118×** vs WavPack 2.096×,
+i.e. LDSA is **1.03% smaller** (0.16.0 output is 3.60% smaller than 0.15.0).
+The per-group rows above are the 0.15.0 encoder.
 
 ### Speed, 0.15.0 (10-file public matrix)
 

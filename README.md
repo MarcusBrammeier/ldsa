@@ -34,13 +34,13 @@ predictor and range coder**, wraps it in independent CRC-32C frames with O(1)
 seek and a format-agnostic SHA-256 `HASH`, and ships the entire reference core
 and CLI in **zero-dependency Rust** (`MIT OR Apache-2.0`).
 
-| | Measured (`0.15.0` vs WavPack 5.8.1 `-h` · 6c i5-9500 · Linux 7.0.14) |
+| | Measured (0.15.0 speeds, unchanged in 0.16.0, vs WavPack 5.8.1 `-h` · 6c i5-9500 · Linux 7.0.14) |
 |---|---|
 | **Throughput (6t, 0.15.0 public set)** | **2.12× encode** (`96.8` vs `45.6 MB/s`) · **2.13× verify** (`48.2 MB/s`) · **1.98× audit** (`96.9 MB/s`) · **2.12× unpack** (`105.8 MB/s`) |
 | **Throughput (1t, 0.15.0 public set)** | **1.46× encode** (`20.2` vs `13.8 MB/s`) · **1.36× verify** (`9.9 MB/s`) · **1.27× audit / unpack** (`19.3 / 19.4 MB/s`) |
 | **Density (0.16.0)** | **−8.9% smaller on DSD64/SACD** (16-file sample; was −5.7%) · DSD128 **−1.0%** (was +1.0%) · public DSD64–DSD256 set **−1.03%** (was +2.7%) · full 183-file re-run pending |
 | **Determinism & Integrity** | **Deterministic** within a release · **10/10** public and **183/183** library verified (incl. non-zero DSF tail padding where `wavpack -v` aborts) · 0.15.0 archives still decode byte-identically |
-| **Core & Assurance** | **0 external crates** · 125 core/CLI tests (+19 in `ldsa-fast`) · **33 pinned vector/hostile fixtures** · 6 `cargo-fuzz` targets |
+| **Core & Assurance** | **0 external crates** · 125 core/CLI tests (+18 in `ldsa-fast`) · **33 pinned vector/hostile fixtures** · 6 `cargo-fuzz` targets |
 
 > **Status: 0.16.0, wire revision 2.** Pre-1.0 and not yet frozen; every wire
 > change bumps the revision, and revision-1 archives remain readable. The 0.16.0
@@ -52,7 +52,7 @@ and CLI in **zero-dependency Rust** (`MIT OR Apache-2.0`).
 - **Diagonal loading removed from the LPC solve** (`r[0] *= 1.001` →
   `1.000001`). Encoder-only: **−8.34%** on the worst quiet DSD64 track,
   **−3.60%** on the 10-file public set (now **1.03% smaller than WavPack `-h`**
-  instead of 2.60% larger), **−1.99%** on a 16-file DSD128 sample, which flips
+  instead of 2.67% larger), **−1.99%** on a 16-file DSD128 sample, which flips
   that category. Wire, decoder and speed are unchanged.
 - **`probs` rounded to the nearest step** instead of truncated (up to 7/2048 of
   downward bias removed).
@@ -125,7 +125,7 @@ WavPack's maximum DSD compression mode (`-hh` produces identical output on DSD).
 End-to-end fresh run on both tools. The 0.16.0 encoder drops the 1e-3 diagonal
 loading and **shrinks the set by 3.60%** versus 0.15.0: density **2.118× vs
 WavPack 2.096×**, i.e. LDSA is now **1.03% smaller** on this DSD256-heavy set
-(it was 2.60% larger). Speed is unchanged from 0.15.0 — same table below.
+(it was 2.67% larger). Speed is unchanged from 0.15.0 — same table below.
 
 | Operation | 6t LDSA | 6t WavPack | 6t speedup | 1t LDSA | 1t WavPack | 1t speedup |
 |---|---:|---:|---:|---:|---:|---:|

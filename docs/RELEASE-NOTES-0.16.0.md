@@ -29,8 +29,9 @@ on the same host. "Smaller than WavPack" is size-based.
 | 25-file stress sample (DSD64/128, 2× 6ch) | 8.09 GB | **−4.16%** | **6.7%** (was 2.7%) |
 
 The public 10-file set was the release's weak spot: it was 2.67% larger than
-WavPack `-h` and is now 1.03% smaller, with all six DSD256 files moving from
-0.96–4.22% behind to 0.15–2.68% ahead. The DSD128 category sample flips from
+WavPack `-h` and is now 1.03% smaller, with all seven studio DSD256 files
+moving from 0.96–4.22% behind to 0.15–2.68% ahead (Sound Liaison Pure DSD256
+goes from 4.10% behind to 1.79% ahead). The DSD128 category sample flips from
 1.0% behind to 1.0% ahead.
 
 Every one of the 35 measured files got smaller. The remaining defeat is quiet
@@ -45,7 +46,7 @@ byte-identically, and the decoder is not in the diff.
 
 ## Tests
 
-- 125 core/CLI tests (was 123), 19 in `ldsa-fast`.
+- 125 core/CLI tests (was 123), 18 in `ldsa-fast`.
 - New `crates/ldsa-core/tests/pathological.rs`: silence, `FF`, `55`, `AA`, `33`,
   `0F`, `03` and PRBS through `fit`, `fit_sampled`, `pack` and `unpack`, plus a
   "degenerate streams must not expand" assertion.

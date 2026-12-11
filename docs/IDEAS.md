@@ -40,7 +40,7 @@ expensive line in the encoder:
 - worst quiet DSD64 loser: **−8.32%** end-to-end (`ldsa pack`, 20.5 s both
   builds), dense DSD64 **−1.54%**, DSD128 loser **−1.98%**;
 - 16-file size-stratified sample per category: **DSD64 −3.45%** (ratio 2.140 vs
-  WavPack 1.949 → 9.8% smaller, was 5.7%), **DSD128 −1.99%** (1.781 vs 1.763 —
+  WavPack 1.949 → size 8.9% smaller, was 5.7%), **DSD128 −1.99%** (1.781 vs 1.763 —
   the category flips from a 0.98% loss to a 1.01% win);
 - public 10-file set (DSD64–DSD256): **−3.58%** aggregate; the six DSD256
   NoqueStudio files alone lose 3.0–5.6%, so the +2.6% DSD256 gap flips too;
@@ -196,9 +196,8 @@ on the paired path (it measured 0.1%, so this is tidiness); DFF sources skip a
 **Reusable `reorder_bits` scratch** for DSF sources: two 64 KiB allocations per
 frame, now below measurement noise.
 
-**`probs` rounding** (`fir.rs` `p11 / 8` truncation): ~0.01–0.1%, but it changes
-the encoded bytes and every golden fixture. Do it in a release that is already
-changing output, not in a throughput patch.
+**`probs` rounding.** Shipped in 0.16.0 (`p11 / 8` is rounded instead of
+truncated, removing up to 7/2048 of downward bias).
 
 
 ### What WavPack `-h` actually does

@@ -36,7 +36,8 @@ fn pathological_streams_round_trip() {
     for (name, p) in patterns() {
         for (label, model) in [
             ("fit", fir::fit(&p)),
-            ("fit_sampled", fir::fit_sampled(&p, 17)),
+            ("fit_sampled16", fir::fit_sampled(&p, 16)),
+            ("fit_sampled17", fir::fit_sampled(&p, 17)),
         ] {
             assert!(
                 model.bin_scale >= 1,
