@@ -316,8 +316,8 @@ pub const EXT_MIN_MINOR: u16 = 1;
 /// gigabytes before it notices. 1 MiB + 4 KiB leaves room for a k=20 table
 /// (1,048,576 bytes) and its chunk/block headers.
 /// Cap on the extension chunk area. 1 MiB was sized for a k=20 PRIO table and
-/// turned out too small for real cover art: a 440 MB Talking Heads track carries
-/// a 3.87 MB ID3v2 tag, and a file written past the cap is unreadable. 16 MiB
+/// turned out too small for real cover art: a 440 MB DSD64 track carries a
+/// 3.87 MB ID3v2 tag, and a file written past the cap is unreadable. 16 MiB
 /// holds a full-resolution embedded JPEG plus the largest table.
 pub const EXT_MAX: usize = (16 << 20) + 4096;
 pub const FOOTER_LEN: usize = 32;
