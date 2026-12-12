@@ -39,14 +39,32 @@ and CLI in **zero-dependency Rust** (`MIT OR Apache-2.0`).
 | **Throughput (6t)** | **2.07× encode** (`94.5` vs `45.7 MB/s`) · **2.23× verify** (`51.4 MB/s`) · **2.24× audit** (`109.2 MB/s`) · **2.56× unpack** (`125.9 MB/s`) |
 | **Throughput (1t)** | **1.46× encode** (`20.2` vs `13.8 MB/s`) · **1.49× verify** (`10.8 MB/s`) · **1.54× audit / unpack** (`23.4 / 23.5 MB/s`) |
 | **Decode (0.17.0, reference track)** | **27.7 MB/s unpack at 1t · 140 MB/s at 6t** on a 136 MB DSD64 track (**−22.6% / −20.5%** vs 0.16.1), **1.71× / 3.08×** WavPack 5.8.1 |
-| **Density (0.16.0 encoder)** | **−8.9% smaller on DSD64/SACD** (16-file sample; was −5.7%) · DSD128 **−1.0%** (was +1.0%) · public DSD64–DSD256 set **−1.03%** (was +2.7%) · full 179-file re-run in progress |
+| **Density (0.17.0 encoder, byte-identical to 0.18.0)** | **−8.9% smaller on DSD64/SACD** (16-file sample; was −5.7%) · DSD128 **−1.0%** (was +1.0%) · public DSD64–DSD256 set **−1.03%** (was +2.7%) · full 179-file library **1.889× vs WavPack 1.822×** (3.7% smaller) |
 | **Determinism & Integrity** | **Deterministic** within a release · **10/10** public and **183/183** library verified (incl. non-zero DSF tail padding where `wavpack -v` aborts) · 0.16.0 archives still decode byte-identically |
 | **Core & Assurance** | **0 external crates** · 126 core/CLI tests (+18 in `ldsa-fast`) · **33 pinned vector/hostile fixtures** · 6 `cargo-fuzz` targets |
 
-> **Status: 0.17.0, wire revision 2.** Pre-1.0 and not yet frozen; every wire
-> change bumps the revision, and revision-1 archives remain readable. 0.17.0 is
-> a decode release: archives are byte-identical to 0.16.0 and 0.16.0 archives
-> decode byte-identically.
+> **Status: 0.18.0, wire revision 2.** Pre-1.0 and not yet frozen; every wire
+> change bumps the revision, and revision-1 archives remain readable. 0.18.0 is
+> a decode and audit release: archives stay byte-identical to 0.17.0, and
+> 0.17.0 archives decode byte-identically.
+
+### What's new in 0.18.0
+
+- **Multichannel decode gets the four-chain path.** Four adjacent tag-2
+  channels decode in one `unpack_quad_into` call, so 4-channel frames run
+  whole, 8-channel as two quads, and 6-channel as 4+2. On a 560 MB 5.1 DSD64
+  track: unpack **114 → 131 MB/s** at 6 threads (+14.4%), **21.6 → 24.2 MB/s**
+  at 1 thread. Wire and encoder unchanged.
+- **`audit` stops reversing every byte twice.** It now asks the decoder for
+  canonical MSB-first payloads and hashes them directly (`AudioHasher::
+  new_canonical`). Stereo audit **109 → 124 MB/s** at 6t (+13.1%) and **23.3 →
+  26.3 MB/s** at 1t; 6-channel audit **105 → 121 MB/s** at 6t.
+- **DSF writer fix:** a DFF-sourced archive was unpacked to `.dsf` bit-reversed
+  with `bitsPerSample = 8`. It now converts to LSB-first DSF order and writes
+  `bitsPerSample = 1`, so a `.dff` archive and its `.dsf` twin round-trip to
+  identical audio.
+- Hardware SHA-NI / ARMv8 SHA2 is **not** part of the open release; it remains a
+  commercial-tier accelerator. The software path is the shipped path.
 
 ### What's new in 0.17.0
 
