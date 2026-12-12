@@ -544,15 +544,11 @@ any zero probability byte. Backward compatibility is pinned separately by
 `crates/ldsa-core/tests/fixtures/rev1-fir-64k.ldsa`, a real one-frame v0.9.0
 archive that must keep decoding.
 
-## Reserved (not in the current candidate)
+## Reserved space
 
-- INFO block in front, release manifest, signatures: post-freeze work that will
-  add flag bits, never repurpose existing bytes.
-- An `SIG ` extension chunk over `ORIG` + canonical `HASH` (signed provenance)
-  is explicitly deferred; `ORIG` v1 is unsigned and `confidence` carries the
-  distinction.
-- Signal analysis that infers whether a file is native DSD is a separate
-  analysis feature, not a container field.
+Flag bits, tier values and extension chunks not defined above are reserved. A
+reader must refuse a file that uses one; a writer must not emit one. Existing
+bytes are never repurposed for a later revision.
 
 ## Invariants
 

@@ -12,8 +12,7 @@ density, throughput and integrity are shown for it.
 0.16.0 changes encoder output (smaller; wire revision 2 and the decoder are
 unchanged), so the library density table below is the 0.14.1/0.15.0 baseline.
 The 0.16.0 section gives the measured re-runs: the 10-file public set, a
-25-file stress sample, and 16-file per-category samples. The full 183-file
-0.16.0 sweep is pending.
+25-file stress sample, and 16-file per-category samples.
 
 ## 0.16.0 — encoder density change
 
@@ -71,7 +70,7 @@ Overall LDSA is **1.34% smaller** than WavPack (424 MB), with a clear DSD64
 advantage (5.69%, 627 MB) and a small DSD128 loss to WavPack (0.98%, 203 MB).
 Six-channel DSD64 favours LDSA by 1.97% (58 MB).
 
-## Speed — 183-file library sweep (0.14.1 baseline; 0.15.0 re-run pending)
+## Speed — 183-file library sweep (0.14.1 baseline)
 
 | operation | threads | LDSA MB/s | WavPack MB/s | LDSA time | WavPack time | LDSA speedup |
 |---|---:|---:|---:|---:|---:|---:|
@@ -111,8 +110,8 @@ byte comparison). WavPack uses 367–409% CPU and 15.2–16.9 MB peak RSS.
 - Ratios are whole-file and include container/tag overhead where present.
 - This is a single run per configuration; no repeats or A/A control.
 - **Mixed timestamps:** every 183-file row on this page is the 2026-12-10
-  0.14.1 sweep — same WavPack binary, same host, same corpus — and the 0.16.0
-  re-run is still pending. The 10-file matrix was measured end to end on
+  0.14.1 sweep — same WavPack binary, same host, same corpus. The 10-file
+  matrix was measured end to end on
   2026-12-11; its 0.16.0 encoder output is 3.60% smaller than 0.15.0.
 
 ## Caveats

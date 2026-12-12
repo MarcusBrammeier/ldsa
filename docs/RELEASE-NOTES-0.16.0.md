@@ -36,7 +36,6 @@ goes from 4.10% behind to 1.79% ahead). The DSD128 category sample flips from
 
 Every one of the 35 measured files got smaller. The remaining defeat is quiet
 DSD128 material: the worst track is still 9.2% behind WavPack (it was 11.4%).
-The full 183-file re-run is pending and will replace the sample rows.
 
 ## Speed
 

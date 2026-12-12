@@ -40,8 +40,8 @@ The change against 0.14.1, same host and files (best of three):
 
 The 183-file library throughput rows in `docs/BENCHMARKS.md` remain the 0.14.1
 baseline (63.64 MB/s encode / 64.80 audit / 69.70 unpack at 6t) and are labelled
-as such; the full 0.15.0 re-run will replace them when it completes. Density is
-byte-identical, so every published density ratio still holds.
+as such. Density is byte-identical, so every published density ratio still
+holds.
 
 ## Changes
 

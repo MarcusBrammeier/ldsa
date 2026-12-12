@@ -44,7 +44,7 @@ fixtures regenerate.
   ahead, and soundliaison-someday from 4.10% behind to 1.79% ahead.
 - **Category samples (16 files per rate, size-stratified):** DSD64 **-3.45%**
   (size -8.9% versus WavPack, was -5.7%), DSD128 **-1.99%** (size -1.0% versus
-  WavPack, was +1.0%). The full 183-file re-run is still pending.
+  WavPack, was +1.0%).
 - **25-file stress sample (8.09 GB): -4.16%**, every file smaller; the sample's
   WavPack position moves from -2.67% to -6.73%.
 - **`probs` rounding.** The stored `p11 / 8` is rounded instead of truncated, so

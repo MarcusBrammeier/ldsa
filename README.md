@@ -175,7 +175,7 @@ by 0.17.0).** 88 DSD64 + 95 DSD128 tracks (174 stereo, 9 six-channel). The
 ratios below are the 0.14.1/0.15.0 figures. The 0.16.0 encoder improves on them:
 a 16-file size-stratified re-sample of the same library measures **DSD64
 −3.45%** and **DSD128 −1.99%** versus 0.15.0 (ratio 2.140 vs WavPack 1.949, and
-1.781 vs 1.763). The full 183-file 0.16.0 re-run will be posted here.
+1.781 vs 1.763).
 
 | Group (58.0 GB sweep) | Files | Source MB | LDSA ratio | WavPack ratio | LDSA vs WavPack |
 |---|---:|---:|---:|---:|---:|
@@ -280,23 +280,6 @@ cargo build --release
 ./target/release/ldsa info  tests/vectors/archive-k16.ldsa
 ./target/release/ldsa audit tests/vectors/archive-k16.ldsa
 ```
-
----
-
-## 1.0 checklist
-
-- [ ] Freeze the current wire revision and stop adding framing changes.
-- [ ] Ship an independent clean-room decoder that passes the vector matrix.
-- [ ] Run the benchmark sweep on ARM64 hardware and on DSD512/DSD1024 material.
-- [x] Vector matrix for 64 KiB, footer, fast-start, multi-channel, non-byte
-  tails, and hostile fixtures.
-- [x] Revision-1 compatibility corpus.
-- [x] Standalone `k=8`, `HASH`, `PRIO` v2, non-zero layout, and FIR tag 1
-  vectors.
-- [x] [Reproducible 10-file DSD64–DSD256 public corpus benchmark](docs/BENCHMARKS.md#10-file-public-corpus).
-- [x] Prebuilt binaries for Linux (`x86_64` gnu/musl, `aarch64`), macOS
-  (`arm64`/`x86_64`), and Windows `x86_64` from the tag-triggered release
-  workflow.
 
 ---
 
