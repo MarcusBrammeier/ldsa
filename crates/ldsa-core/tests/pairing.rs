@@ -152,16 +152,10 @@ fn frame_body(enc: &[u8], ch: usize, _payload_bytes: u32) -> &[u8] {
 
 /// `audit` decodes canonical MSB-first bytes; the source path decodes DSF
 /// order. Both must hash to the same digest, byte for byte the reverse.
-#[test]
-fn canonical_decode_is_the_bit_reverse_of_source_order() {
-    let ch = 6usize;
-    let pb = 8192u32;
-    let (c, _) = container(ch, pb);
-    let enc = format::encode_fir(&c, false, false);
-    assert_eq!(tags(&enc, ch, pb), vec![2; 6]);
-    let dec = format::decode(&enc).expect("decode");
+fn assert_canonical_matches(enc: &[u8], ch: usize, pb: u32) {
+    let dec = format::decode(enc).expect("decode");
     let sb = dec.sb.clone();
-    let body = frame_body(&enc, ch, pb);
+    let body = frame_body(enc, ch, pb);
 
     let mut source = Frame {
         index: 0,
@@ -190,6 +184,43 @@ fn canonical_decode_is_the_bit_reverse_of_source_order() {
     let mut canonical_hash = AudioHasher::new_canonical(u64::MAX, ch);
     canonical_hash.push_frame(&canonical.payload);
     assert_eq!(source_hash.finish(), canonical_hash.finish());
+}
+
+#[test]
+fn canonical_decode_is_the_bit_reverse_of_source_order() {
+    let ch = 6usize;
+    let pb = 8192u32;
+    let (c, _) = container(ch, pb);
+    let enc = format::encode_fir(&c, false, false);
+    assert_eq!(tags(&enc, ch, pb), vec![2; 6]);
+    assert_canonical_matches(&enc, ch, pb);
+}
+
+#[test]
+fn canonical_decode_reverses_a_verbatim_channel_too() {
+    // [raw, fir, fir, fir, fir, fir]: the quad runs 1..5, the raw channel is
+    // handled by the tag-0 branch, and both must land in canonical order.
+    let ch = 6usize;
+    let pb = 8192u32;
+    let mut payload = vec![noise(pb as usize, 0x5EED_1234)];
+    for c in 1..ch {
+        payload.push(tone(pb as usize, 5 + 2 * c, 3 * c));
+    }
+    let c = Container {
+        sb: sb(ch, 1, pb),
+        frames: vec![Frame {
+            index: 0,
+            entry_disparity: vec![0; ch],
+            payload: payload.clone(),
+        }],
+    };
+    let enc = format::encode_fir(&c, false, false);
+    assert_eq!(tags(&enc, ch, pb), vec![0, 2, 2, 2, 2, 2]);
+    assert_eq!(
+        format::decode(&enc).expect("decode").frames[0].payload,
+        payload
+    );
+    assert_canonical_matches(&enc, ch, pb);
 }
 
 #[test]
