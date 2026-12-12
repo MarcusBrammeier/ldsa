@@ -364,3 +364,78 @@ AVX-512 VNNI and ARMv8.2 dot-product kernels: real on those targets, irrelevant
 to the i5-9500 numbers the project publishes. The `w^T R w` symmetry trick and
 the `ByteLut::new` inside `pack_fused_*` are each ~0.02% of a frame — below the
 noise floor of any measurement here.
+
+---
+
+## 0.18.0 probe: multichannel quads, canonical audit, DSDIFF input
+
+Measured 2026-12-11 on the i5-9500 (6c/6t), 0.17.0 binaries in
+`~/benchmarks/bin-017` against the working tree. One CPU-bound step at a time;
+6-channel numbers use `4. Halo.dsf` (559,742,976 B of payload, DSD64 5.1).
+
+### Four-chain multichannel decode
+
+`frame.rs` now decodes four adjacent tag-2 channels with `unpack_quad_into`:
+4ch whole, 8ch as two quads, 6ch as 4+2 (the last two keep the pair path).
+Wire and encoder unchanged; 8-channel is covered by a synthetic vector because
+the library has no 8ch file.
+
+| op | old | new | delta |
+|---|---:|---:|---:|
+| unpack 6ch 1t | 25.963 s (21.6 MB/s) | 23.135 s (24.2 MB/s) | +12.2% |
+| unpack 6ch 6t | 4.902 s (114.2 MB/s) | 4.285 s (130.6 MB/s) | +14.4% |
+| audit 6ch 6t | 5.311 s (105.4 MB/s) | 4.625 s (121.0 MB/s) | +14.8% |
+
+`cmp` of the 1t and 6t outputs against the 0.17.0 binary is byte-identical.
+The 6t figures are medians of three alternating runs (old range 4.782–4.956,
+new 4.281–4.292), so the gain is not cache order.
+
+### Canonical audit (no hardware SHA)
+
+`audit` hashes master bits, but the DSF decoder produced LSB-first bytes and
+`AudioHasher` reversed every byte back. Both CLIs now ask for canonical
+MSB-first bytes (`decode_frame_body_canonical`, `FrameReader::set_canonical`,
+`AudioHasher::new_canonical`) and hash them directly.
+
+| op | old | new | delta |
+|---|---:|---:|---:|
+| audit stereo 1t | 4.115 s (23.3 MB/s) | 3.652 s (26.3 MB/s) | +12.7% |
+| audit stereo 6t | 0.877 s (109.4 MB/s) | 0.776 s (123.6 MB/s) | +13.0% |
+| audit stereo, core scalar | 5.196 s | 5.020 s | +3.5% |
+
+This is the whole fix on this host, which has no SHA-NI: removing one full
+byte pass frees ~0.4 of the collector core. The software SHA wall (~272 MB/s)
+is still above 6t decode (~130 MB/s), so hardware SHA is **not** a decode
+ceiling here. **SHA-NI / ARMv8 SHA2 stay out of the public tree**: they are a
+commercial-tier acceleration, not a feature of the open release. The AVX2
+`W[i]` schedule fallback is likewise unnecessary at these rates.
+
+### DSDIFF input and batch mode
+
+`ldsa-fast` sniffs the source magic (`DSD ` / `FRM8`) instead of requiring a
+`.dsf` name, so `.dff` takes the existing `DffStream` path; verify skips the
+ID3 comparison (a DSDIFF source has no tag) and rejects a stray metadata
+chunk. An archive encoded from a 6ch `.dff` audits to the same canonical
+SHA-256 as the `.dsf` archive: `84735153bee3af37…0f4a29`.
+
+A directory argument recurses over `.dsf`/`.dff`, mirrors relative paths into
+the output directory, prints one line per file plus a total, and exits 1 if
+any file fails. Encode output remains byte-identical to 0.17.0 (stereo
+96 MB: 0.968 s, `cmp` clean).
+
+### Bug found on the way: DFF archive -> DSF unpack
+
+`DsfWriter` copied MSB-first payloads verbatim and wrote `bitsPerSample = 8`,
+so `unpack x.ldsa out.dsf` from a DFF-sourced archive produced bit-reversed
+audio in a non-standard DSF. Fixed: reverse into DSF order, mask a partial
+tail from the low end, always write `bitsPerSample = 1`. A 6ch round trip
+(DSF archive -> DFF -> archive -> DSF) now matches the original payload byte
+for byte; this also fixes `ldsa unpack` in the core CLI.
+
+### Still dead
+
+Per-frame `bin_scale` trial scores −0.06…−0.11%; the ±1 tap polish oracle is
+−0.113%; a balanced `ByteLut::predict` add tree measured no change. Not worth
+a wire field or a pass. Cross-frame pairing of two 6ch frames into 4+4+4 is
+left for later: the worker pairing is stereo-only today.
+
