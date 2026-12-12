@@ -139,6 +139,10 @@ fn eight_channels_decode_as_two_quads() {
     assert_eq!(t, vec![2; 8]);
 }
 
+fn vectors() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/vectors")
+}
+
 /// The first frame body of a fixed-superblock `encode_fir` container.
 fn frame_body(enc: &[u8], ch: usize, _payload_bytes: u32) -> &[u8] {
     let hi = SUPERBLOCK_LEN + format::header_len(ch);
@@ -221,6 +225,78 @@ fn canonical_decode_reverses_a_verbatim_channel_too() {
         payload
     );
     assert_canonical_matches(&enc, ch, pb);
+}
+
+#[test]
+fn canonical_decode_leaves_msb_first_payloads_alone() {
+    // bit_order 1 (DSDIFF-sourced archive): the decoder already emits MSB-first
+    // in both modes, so canonical must be byte-identical, not reversed.
+    let ch = 2usize;
+    let pb = 8192u32;
+    let (mut c, _) = container(ch, pb);
+    c.sb.bit_order = 1;
+    let enc = format::encode_fir(&c, false, false);
+    let dec = format::decode(&enc).expect("decode");
+    assert_eq!(dec.sb.bit_order, 1);
+    let sb = dec.sb.clone();
+    let body = frame_body(&enc, ch, pb);
+    let mut normal = Frame {
+        index: 0,
+        entry_disparity: vec![0; ch],
+        payload: vec![Vec::new(); ch],
+    };
+    let mut canonical = Frame {
+        index: 0,
+        entry_disparity: vec![0; ch],
+        payload: vec![Vec::new(); ch],
+    };
+    decode_frame_body(body, &sb, None, &mut normal).expect("source order");
+    decode_frame_body_canonical(body, &sb, None, &mut canonical).expect("canonical order");
+    assert_eq!(canonical.payload, normal.payload);
+
+    let mut source_hash = AudioHasher::new(u64::MAX, ch, 1);
+    source_hash.push_frame(&normal.payload);
+    let mut canonical_hash = AudioHasher::new_canonical(u64::MAX, ch);
+    canonical_hash.push_frame(&canonical.payload);
+    assert_eq!(source_hash.finish(), canonical_hash.finish());
+}
+
+#[test]
+fn canonical_decode_reverses_tag_one_payloads() {
+    // A k=8 (tag 1) channel also decodes MSB-first in the codec, so the
+    // canonical audit path must reverse it relative to DSF-order output.
+    let bytes = std::fs::read(vectors().join("fir-tag1.ldsa")).expect("fir-tag1");
+    let dec = format::decode(&bytes).expect("decode");
+    let sb = dec.sb.clone();
+    let ch = sb.channels as usize;
+    let pb = sb.payload_bytes;
+    assert!(
+        tags(&bytes, ch, pb).contains(&1),
+        "fir-tag1.ldsa no longer has a tag-1 channel"
+    );
+    let body = frame_body(&bytes, ch, pb);
+    let mut normal = Frame {
+        index: 0,
+        entry_disparity: vec![0; ch],
+        payload: vec![Vec::new(); ch],
+    };
+    let mut canonical = Frame {
+        index: 0,
+        entry_disparity: vec![0; ch],
+        payload: vec![Vec::new(); ch],
+    };
+    decode_frame_body(body, &sb, None, &mut normal).expect("source order");
+    decode_frame_body_canonical(body, &sb, None, &mut canonical).expect("canonical order");
+    for c in 0..ch {
+        for i in 0..pb as usize {
+            assert_eq!(canonical.payload[c][i], normal.payload[c][i].reverse_bits());
+        }
+    }
+    let mut source_hash = AudioHasher::new(u64::MAX, ch, sb.bit_order);
+    source_hash.push_frame(&normal.payload);
+    let mut canonical_hash = AudioHasher::new_canonical(u64::MAX, ch);
+    canonical_hash.push_frame(&canonical.payload);
+    assert_eq!(source_hash.finish(), canonical_hash.finish());
 }
 
 #[test]
