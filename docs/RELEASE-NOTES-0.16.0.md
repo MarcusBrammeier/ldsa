@@ -55,5 +55,4 @@ byte-identically, and the decoder is not in the diff.
 
 - The full 183-file 0.16.0 sweep (samples above are size-stratified, 16 per
   rate).
-- The `bin_scale` multiplier trial (~0.1–0.3%) and any Wire Rev 3 work. See
-  `docs/IDEAS.md`.
+- The `bin_scale` multiplier trial (~0.1–0.3%) and wire-revision work.

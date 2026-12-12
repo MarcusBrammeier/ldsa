@@ -75,4 +75,4 @@ byte-identical, so every published density ratio still holds.
   bytes the encoder writes and every golden fixture, for ~0.01–0.1%.
 - Reusable `reorder_bits` scratch for DSF sources — two 64 KiB allocations per
   frame, now below measurement noise.
-- Cross-channel prediction and any Wire Rev 3 work. See `docs/IDEAS.md`.
+- Cross-channel prediction and wire-revision work.

@@ -1,4 +1,7 @@
 /target
+
+# Private working notes; kept on disk, never published.
+docs/IDEAS.md
 # Release tarballs built by hand for a tag; the assets live on the release page.
 /dist
 
