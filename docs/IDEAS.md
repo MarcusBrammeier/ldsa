@@ -11,9 +11,8 @@ Ordering is by expected value per hour, not by ambition.
 ## 2026-12-11 — decode-chain experiment for 0.17.0 (third proposal)
 
 A third review proposed wire-safe speed and density work. Every claim below was
-measured on the i5-9500 host, 0.16.1 binaries, the Supertramp DSD64 track
-(136.0 MB, 961 frames) and the Pink Floyd DSD128 track (85.9 MB archive), unless
-stated otherwise. Encoder output is byte-identical throughout.
+measured on the i5-9500 host, 0.16.1 binaries, a DSD64 track (136.0 MB, 961
+frames) and a DSD128 track (85.9 MB archive), unless stated otherwise. Encoder output is byte-identical throughout.
 
 ### Committed on `perf/decode-chain` (local): decode, −20 to −23%
 
@@ -117,9 +116,6 @@ Nothing here justifies holding 0.17.0; run the single sweep on 0.17.0.
 
 - **NEON / dot-product and `vcntq_u8`**: this host is x86-64. The code does
   fall back to the scalar path on ARM as claimed; the fix needs an ARM64 host.
-- **SHA-NI / ARMv8 SHA2**: at 6t the decoder now produces ~140 MB/s and the
-  software SHA-256 runs at ~272 MB/s, so the hasher is not the ceiling until
-  roughly 10–12 cores. Worth revisiting when 16-core ARM is the target.
 
 ### Confirmed gaps, not measured as wins
 
@@ -371,7 +367,7 @@ noise floor of any measurement here.
 
 Measured 2026-12-11 on the i5-9500 (6c/6t), 0.17.0 binaries in
 `~/benchmarks/bin-017` against the working tree. One CPU-bound step at a time;
-6-channel numbers use `4. Halo.dsf` (559,742,976 B of payload, DSD64 5.1).
+6-channel numbers use a 559,742,976-byte 5.1 DSD64 payload.
 
 ### Four-chain multichannel decode
 
@@ -403,12 +399,10 @@ MSB-first bytes (`decode_frame_body_canonical`, `FrameReader::set_canonical`,
 | audit stereo 6t | 0.877 s (109.4 MB/s) | 0.776 s (123.6 MB/s) | +13.0% |
 | audit stereo, core scalar | 5.196 s | 5.020 s | +3.5% |
 
-This is the whole fix on this host, which has no SHA-NI: removing one full
-byte pass frees ~0.4 of the collector core. The software SHA wall (~272 MB/s)
-is still above 6t decode (~130 MB/s), so hardware SHA is **not** a decode
-ceiling here. **SHA-NI / ARMv8 SHA2 stay out of the public tree**: they are a
-commercial-tier acceleration, not a feature of the open release. The AVX2
-`W[i]` schedule fallback is likewise unnecessary at these rates.
+This is the whole fix on this host: removing one full byte pass frees ~0.4 of
+the collector core. The software SHA-256 wall (~272 MB/s) is still above
+6-thread decode (~130 MB/s), so the hasher is not a decode ceiling at these
+rates. The AVX2 `W[i]` schedule fallback is likewise unnecessary.
 
 ### DSDIFF input and batch mode
 

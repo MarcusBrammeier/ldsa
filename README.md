@@ -63,9 +63,6 @@ and CLI in **zero-dependency Rust** (`MIT OR Apache-2.0`).
   with `bitsPerSample = 8`. It now converts to LSB-first DSF order and writes
   `bitsPerSample = 1`, so a `.dff` archive and its `.dsf` twin round-trip to
   identical audio.
-- Hardware SHA-NI / ARMv8 SHA2 is **not** part of the open release; it remains a
-  commercial-tier accelerator. The software path is the shipped path.
-
 ### What's new in 0.17.0
 
 - **Decode is 20–23% faster, wire and encoder unchanged.** `ScaledLut` folds

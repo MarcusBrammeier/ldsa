@@ -22,12 +22,10 @@ archives decode byte-identically.
   `bitsPerSample = 8`, so `unpack x.ldsa out.dsf` produced bit-reversed audio
   in a non-standard header. It now reverses into LSB-first DSF order, masks a
   partial tail from the low end, and always writes `bitsPerSample = 1`.
-- **Not in this release:** SHA-NI and ARMv8 SHA2 acceleration. Hardware SHA is
-  a commercial-tier feature; the open release ships the software path.
 
 ## Measured on the reference host
 
-Intel Core i5-9500 (6c/6t, no SHA-NI), 10 GiB RAM, Linux 7.0.14, warm page
+Intel Core i5-9500 (6c/6t), 10 GiB RAM, Linux 7.0.14, warm page
 cache, 64 KiB frames. 0.17.0 binaries vs 0.18.0, alternating runs; medians of
 three for the 6-thread rows. 6-channel figures use a 559,742,976-byte 5.1 DSD64
 payload; stereo audit uses a 96 MB DSD64 archive.
