@@ -475,7 +475,7 @@ impl DsfWriter {
         h.extend_from_slice(&channel_type.to_le_bytes());
         h.extend_from_slice(&(channels as u32).to_le_bytes());
         h.extend_from_slice(&rate.to_le_bytes());
-        h.extend_from_slice(&if bit_order == 1 { 8u32 } else { 1u32 }.to_le_bytes());
+        h.extend_from_slice(&1u32.to_le_bytes());
         h.extend_from_slice(&bits_per_channel.to_le_bytes());
         h.extend_from_slice(&(block as u32).to_le_bytes());
         h.extend_from_slice(&0u32.to_le_bytes());
@@ -504,11 +504,7 @@ impl DsfWriter {
         if used >= 8 {
             return byte;
         }
-        if self.bit_order == 1 {
-            byte & (0xFFu8 << (8 - used as u32))
-        } else {
-            byte & ((1u8 << used) - 1)
-        }
+        byte & ((1u8 << used) - 1)
     }
 
     fn write_block(&mut self) -> Result<(), String> {
@@ -542,7 +538,13 @@ impl DsfWriter {
             ));
         }
         for (c, p) in payload.iter().enumerate() {
-            self.carry[c].extend_from_slice(p);
+            if self.bit_order == 1 {
+                // The archive's payloads follow the source DSDIFF's MSB-first
+                // order; a DSF file is always LSB-first, so convert here.
+                self.carry[c].extend(p.iter().map(|b| b.reverse_bits()));
+            } else {
+                self.carry[c].extend_from_slice(p);
+            }
         }
         while self.carry.iter().all(|c| c.len() >= self.block)
             && self.blocks_written < self.blocks_expected
@@ -919,8 +921,43 @@ pub fn to_dsf(l: &Container) -> Dsf {
 }
 
 #[cfg(test)]
-mod meta_tests {
+mod writer_tests {
     use super::*;
+
+    #[test]
+    fn msb_payloads_are_converted_to_lsb_dsf_order() {
+        // A DSDIFF-sourced archive carries MSB-first payloads. A DSF file is
+        // always LSB-first, so the writer must reverse them (and must not lie
+        // in `bitsPerSample` to signal the order).
+        let p = std::env::temp_dir().join(format!("ldsa-writer-msb-{}.dsf", std::process::id()));
+        let bits = 4096u64 * 8;
+        let payload = vec![vec![0x2Du8; 4096], vec![0xA5u8; 4096]];
+        let mut w =
+            DsfWriter::create(p.to_str().unwrap(), 2_822_400, 2, 1, bits, 2, &[]).expect("create");
+        w.push_frame(&payload).expect("push");
+        w.finish().expect("finish");
+        let d = read_dsf(p.to_str().unwrap()).expect("read");
+        assert_eq!(d.bit_order, 0);
+        assert_eq!(d.planar[0][0], 0x2Du8.reverse_bits());
+        assert_eq!(d.planar[1][0], 0xA5u8.reverse_bits());
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn a_partial_msb_byte_lands_in_the_low_bits() {
+        let p = std::env::temp_dir().join(format!("ldsa-writer-tail-{}.dsf", std::process::id()));
+        let bits = 4096u64 * 8 - 3; // five bits used in the last byte
+        let mut last = vec![0u8; 4096];
+        last[4095] = 0b1111_1000; // MSB-first: the used bits are at the top
+        let payload = vec![last.clone(), last];
+        let mut w =
+            DsfWriter::create(p.to_str().unwrap(), 2_822_400, 2, 1, bits, 2, &[]).expect("create");
+        w.push_frame(&payload).expect("push");
+        w.finish().expect("finish");
+        let d = read_dsf(p.to_str().unwrap()).expect("read");
+        assert_eq!(d.planar[0][4095], 0b0001_1111);
+        let _ = std::fs::remove_file(&p);
+    }
 
     #[test]
     fn an_id3_tail_survives_a_dsf_round_trip() {
