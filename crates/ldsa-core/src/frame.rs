@@ -206,6 +206,30 @@ pub fn decode_frame_body(
     priors: Option<&Priors>,
     out: &mut Frame,
 ) -> Result<(), String> {
+    decode_frame_body_mode(body, sb, priors, out, false)
+}
+
+/// Decode a frame body into canonical (MSB-first) bytes.
+///
+/// `audit` hashes the master bits, not DSF byte order, so it can ask the
+/// decoder for the canonical order directly instead of reversing every byte
+/// again in the hasher. Identical bits, one less full pass per frame.
+pub fn decode_frame_body_canonical(
+    body: &[u8],
+    sb: &Superblock,
+    priors: Option<&Priors>,
+    out: &mut Frame,
+) -> Result<(), String> {
+    decode_frame_body_mode(body, sb, priors, out, true)
+}
+
+fn decode_frame_body_mode(
+    body: &[u8],
+    sb: &Superblock,
+    priors: Option<&Priors>,
+    out: &mut Frame,
+    canonical: bool,
+) -> Result<(), String> {
     let ch = sb.channels as usize;
     let pb = sb.payload_bytes as usize;
     if out.payload.len() < ch {
@@ -224,6 +248,11 @@ pub fn decode_frame_body(
         for c in 0..ch {
             out.payload[c].clear();
             out.payload[c].extend_from_slice(&body[c * pb..(c + 1) * pb]);
+            if canonical && crate::format::walks_lsb(sb) {
+                for b in out.payload[c].iter_mut() {
+                    *b = b.reverse_bits();
+                }
+            }
         }
         return Ok(());
     }
@@ -237,10 +266,50 @@ pub fn decode_frame_body(
         // one lockstep loop, which overlaps two dependency chains.
         let chans = parse_fir_channels(body, sb)?;
         let pb = sb.payload_bytes as usize;
-        let lsb = crate::format::walks_lsb(sb);
+        let lsb = crate::format::walks_lsb(sb) && !canonical;
         let mut c = 0usize;
         while c < ch {
             let (tag, data) = chans[c];
+            // Four adjacent tag-2 channels decode as one quad. This covers 4ch
+            // frames whole, 8ch as two quads, and 6ch as 4+2 (the pair branch
+            // below takes the last two).
+            if tag == 2
+                && c + 3 < ch
+                && chans[c + 1].0 == 2
+                && chans[c + 2].0 == 2
+                && chans[c + 3].0 == 2
+            {
+                let data1 = chans[c + 1].1;
+                let data2 = chans[c + 2].1;
+                let data3 = chans[c + 3].1;
+                for d in [data, data1, data2, data3] {
+                    if d.len() < crate::fir::MODEL_LEN {
+                        return Err("fir channel shorter than its model".into());
+                    }
+                }
+                let m0 = crate::fir::FirModel::from_bytes(&data[..crate::fir::MODEL_LEN])?;
+                let m1 = crate::fir::FirModel::from_bytes(&data1[..crate::fir::MODEL_LEN])?;
+                let m2 = crate::fir::FirModel::from_bytes(&data2[..crate::fir::MODEL_LEN])?;
+                let m3 = crate::fir::FirModel::from_bytes(&data3[..crate::fir::MODEL_LEN])?;
+                let (_, rest) = out.payload.split_at_mut(c);
+                let (q0, rest) = rest.split_at_mut(1);
+                let (q1, rest) = rest.split_at_mut(1);
+                let (q2, q3) = rest.split_at_mut(1);
+                crate::fir::unpack_quad_into(
+                    [
+                        &data[crate::fir::MODEL_LEN..],
+                        &data1[crate::fir::MODEL_LEN..],
+                        &data2[crate::fir::MODEL_LEN..],
+                        &data3[crate::fir::MODEL_LEN..],
+                    ],
+                    pb,
+                    [&m0, &m1, &m2, &m3],
+                    [&mut q0[0], &mut q1[0], &mut q2[0], &mut q3[0]],
+                    lsb,
+                )?;
+                c += 4;
+                continue;
+            }
             if tag == 2 && c + 1 < ch && chans[c + 1].0 == 2 {
                 let data1 = chans[c + 1].1;
                 if data.len() < crate::fir::MODEL_LEN || data1.len() < crate::fir::MODEL_LEN {
@@ -272,6 +341,11 @@ pub fn decode_frame_body(
                     }
                     out.payload[c].clear();
                     out.payload[c].extend_from_slice(data);
+                    if canonical && crate::format::walks_lsb(sb) {
+                        for b in out.payload[c].iter_mut() {
+                            *b = b.reverse_bits();
+                        }
+                    }
                 }
                 1 => {
                     crate::codec::unpack_payload_w_into(data, pb, wide, &mut out.payload[c])?;
@@ -337,7 +411,7 @@ pub fn decode_frame_body(
     }
     // Wire revision 1 codes bits in the order `bit_order` names; the codec always
     // walks MSB-first, so an LSB-first file was byte-reversed on the way in.
-    if crate::format::walks_lsb(sb) {
+    if crate::format::walks_lsb(sb) && !canonical {
         for p in out.payload.iter_mut() {
             for b in p.iter_mut() {
                 *b = b.reverse_bits();
@@ -646,8 +720,31 @@ pub fn decode_frame_image_into(
     hcrc: &mut Vec<u8>,
     out: &mut Frame,
 ) -> Result<(), String> {
+    decode_frame_image_into_mode(image, sb, priors, hcrc, out, false)
+}
+
+/// [`decode_frame_image_into`] for a caller that wants canonical MSB-first
+/// bytes (the archival digest), not the source container's byte order.
+pub fn decode_frame_image_into_canonical(
+    image: &[u8],
+    sb: &Superblock,
+    priors: Option<&Priors>,
+    hcrc: &mut Vec<u8>,
+    out: &mut Frame,
+) -> Result<(), String> {
+    decode_frame_image_into_mode(image, sb, priors, hcrc, out, true)
+}
+
+fn decode_frame_image_into_mode(
+    image: &[u8],
+    sb: &Superblock,
+    priors: Option<&Priors>,
+    hcrc: &mut Vec<u8>,
+    out: &mut Frame,
+    canonical: bool,
+) -> Result<(), String> {
     let body = parse_frame_image(image, sb, hcrc, out)?;
-    decode_frame_body(body, sb, priors, out)
+    decode_frame_body_mode(body, sb, priors, out, canonical)
 }
 
 /// Decode two frame images, overlapping four tag-2 chains when both frames are
@@ -669,9 +766,38 @@ pub fn decode_frame_image_pair_into(
     out0: &mut Frame,
     out1: &mut Frame,
 ) -> Result<(), String> {
+    decode_frame_image_pair_into_mode(image0, image1, sb, priors, hcrc, out0, out1, false)
+}
+
+/// [`decode_frame_image_pair_into`] for canonical MSB-first output (`audit`).
+#[allow(clippy::too_many_arguments)]
+pub fn decode_frame_image_pair_into_canonical(
+    image0: &[u8],
+    image1: &[u8],
+    sb: &Superblock,
+    priors: Option<&Priors>,
+    hcrc: &mut Vec<u8>,
+    out0: &mut Frame,
+    out1: &mut Frame,
+) -> Result<(), String> {
+    decode_frame_image_pair_into_mode(image0, image1, sb, priors, hcrc, out0, out1, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn decode_frame_image_pair_into_mode(
+    image0: &[u8],
+    image1: &[u8],
+    sb: &Superblock,
+    priors: Option<&Priors>,
+    hcrc: &mut Vec<u8>,
+    out0: &mut Frame,
+    out1: &mut Frame,
+    canonical: bool,
+) -> Result<(), String> {
     let body0 = parse_frame_image(image0, sb, hcrc, out0)?;
     let body1 = parse_frame_image(image1, sb, hcrc, out1)?;
     let ch = sb.channels as usize;
+    let lsb = crate::format::walks_lsb(sb) && !canonical;
     let fir = sb.flags & crate::format::FLAG_PAYLOAD_CODEC != 0
         && sb.flags & crate::format::FLAG_FIR != 0;
     if fir && ch == 2 {
@@ -714,14 +840,14 @@ pub fn decode_frame_image_pair_into(
                         sb.payload_bytes as usize,
                         [&m0, &m1, &m2, &m3],
                         [&mut p0[0], &mut p1[0], &mut p2[0], &mut p3[0]],
-                        crate::format::walks_lsb(sb),
+                        lsb,
                     );
                 }
             }
         }
     }
-    decode_frame_body(body0, sb, priors, out0)?;
-    decode_frame_body(body1, sb, priors, out1)
+    decode_frame_body_mode(body0, sb, priors, out0, canonical)?;
+    decode_frame_body_mode(body1, sb, priors, out1, canonical)
 }
 
 /// Streaming frame reader over any `Read + Seek`. It keeps its buffers; a
@@ -736,6 +862,9 @@ pub struct FrameReader<R> {
     hbuf: Vec<u8>,
     body: Vec<u8>,
     hcrc: Vec<u8>,
+    /// Emit canonical MSB-first bytes (audit) instead of the source container's
+    /// byte order (unpack).
+    canonical: bool,
 }
 
 impl<R: Read + Seek> FrameReader<R> {
@@ -760,7 +889,14 @@ impl<R: Read + Seek> FrameReader<R> {
             hbuf: vec![0u8; hl],
             body: Vec::new(),
             hcrc: Vec::new(),
+            canonical: false,
         })
+    }
+
+    /// Ask this reader for canonical MSB-first payloads (what `audit` hashes)
+    /// instead of the source container's byte order.
+    pub fn set_canonical(&mut self, yes: bool) {
+        self.canonical = yes;
     }
 
     pub fn superblock(&self) -> &Superblock {
@@ -921,12 +1057,22 @@ impl<R: Read + Seek> FrameReader<R> {
             self.sb.channels as usize,
             &mut out.entry_disparity,
         );
-        if let Err(e) = decode_frame_body(
-            &self.body[..hdr.body_len],
-            &self.sb,
-            self.priors.as_ref(),
-            out,
-        ) {
+        let decoded = if self.canonical {
+            decode_frame_body_canonical(
+                &self.body[..hdr.body_len],
+                &self.sb,
+                self.priors.as_ref(),
+                out,
+            )
+        } else {
+            decode_frame_body(
+                &self.body[..hdr.body_len],
+                &self.sb,
+                self.priors.as_ref(),
+                out,
+            )
+        };
+        if let Err(e) = decoded {
             return Some(Err(FrameError::at(k, off, e)));
         }
         Some(Ok(()))

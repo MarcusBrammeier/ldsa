@@ -15,6 +15,9 @@ pub struct AudioHasher {
     h: Sha256,
     ch: usize,
     bit_order: u8,
+    /// Payloads are already in canonical MSB-first order (the audit decoder was
+    /// asked for canonical bytes), so the interleave must not reverse them.
+    payload_msb: bool,
     /// Bits per channel still to be hashed.
     left: u64,
     /// Scratch for the interleaved, bit-reversed stream. Sized once so a
@@ -28,6 +31,7 @@ impl AudioHasher {
             h: Sha256::new(),
             ch,
             bit_order,
+            payload_msb: false,
             left: total_bits_per_channel,
             // `ch` is a public constructor argument, not necessarily a wire
             // channel count. Size the stage so `m * ch` can never run past it
@@ -35,6 +39,15 @@ impl AudioHasher {
             // buffer allowed for ch > 16,384.
             stage: vec![0u8; 16384.max(ch.max(1))],
         }
+    }
+
+    /// Hasher for payloads the decoder already produced in canonical MSB-first
+    /// order (`decode_frame_body_canonical`). The interleave still runs, but the
+    /// per-byte `reverse_bits` pass is gone.
+    pub fn new_canonical(total_bits_per_channel: u64, ch: usize) -> Self {
+        let mut h = Self::new(total_bits_per_channel, ch, 0);
+        h.payload_msb = true;
+        h
     }
 
     /// Feed one frame's raw payloads (DSF byte order, `pb` bytes per channel).
@@ -56,7 +69,7 @@ impl AudioHasher {
             .map(|p| p.len())
             .min()
             .unwrap_or(0);
-        let rev = self.bit_order == 0;
+        let rev = self.bit_order == 0 && !self.payload_msb;
         // Fast path: this frame is hashed in full, so no per-byte bit budget
         // bookkeeping is needed and the tail masking never applies.
         if self.left >= 8 * n as u64 {
@@ -252,6 +265,22 @@ mod tests {
                     "ch={ch} order={order}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn canonical_payloads_skip_the_reversal() {
+        // `new_canonical` is for payloads the audit decoder already produced in
+        // MSB-first order: the digest must agree with the reference that does
+        // not reverse them (order = 1), at every channel count.
+        for ch in 1..=8usize {
+            let frames: Vec<Vec<Vec<u8>>> = (0..3).map(|k| payload(ch, 200, 41 + k)).collect();
+            let bits = 3 * 200 * 8;
+            let mut got = AudioHasher::new_canonical(bits, ch);
+            for f in &frames {
+                got.push_frame(f);
+            }
+            assert_eq!(got.finish(), reference(&frames, ch, 1, bits), "ch={ch}");
         }
     }
 

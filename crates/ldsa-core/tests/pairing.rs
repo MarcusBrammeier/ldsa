@@ -7,7 +7,9 @@
 //! channel. Each test also asserts the tag layout it believes it built, so it
 //! cannot silently stop covering the case it was written for.
 
+use ldsa_core::canonical::AudioHasher;
 use ldsa_core::format::{self, Container, Frame, Superblock, SUPERBLOCK_LEN};
+use ldsa_core::frame::{decode_frame_body, decode_frame_body_canonical};
 use ldsa_core::{codec, fir};
 
 fn sb(ch: usize, frames: u64, payload_bytes: u32) -> Superblock {
@@ -123,6 +125,71 @@ fn three_channels_pair_then_leave_the_odd_one_scalar() {
 fn five_channels_pair_twice_then_leave_the_odd_one_scalar() {
     let (t, _) = round_trip(5, 8192);
     assert_eq!(t, vec![2, 2, 2, 2, 2]);
+}
+
+#[test]
+fn six_channels_decode_as_four_plus_two() {
+    let (t, _) = round_trip(6, 8192);
+    assert_eq!(t, vec![2, 2, 2, 2, 2, 2]);
+}
+
+#[test]
+fn eight_channels_decode_as_two_quads() {
+    let (t, _) = round_trip(8, 8192);
+    assert_eq!(t, vec![2; 8]);
+}
+
+/// The first frame body of a fixed-superblock `encode_fir` container.
+fn frame_body(enc: &[u8], ch: usize, _payload_bytes: u32) -> &[u8] {
+    let hi = SUPERBLOCK_LEN + format::header_len(ch);
+    let stored = u32::from_le_bytes(
+        enc[SUPERBLOCK_LEN + 8..SUPERBLOCK_LEN + 12]
+            .try_into()
+            .unwrap(),
+    ) as usize;
+    &enc[hi..hi + stored]
+}
+
+/// `audit` decodes canonical MSB-first bytes; the source path decodes DSF
+/// order. Both must hash to the same digest, byte for byte the reverse.
+#[test]
+fn canonical_decode_is_the_bit_reverse_of_source_order() {
+    let ch = 6usize;
+    let pb = 8192u32;
+    let (c, _) = container(ch, pb);
+    let enc = format::encode_fir(&c, false, false);
+    assert_eq!(tags(&enc, ch, pb), vec![2; 6]);
+    let dec = format::decode(&enc).expect("decode");
+    let sb = dec.sb.clone();
+    let body = frame_body(&enc, ch, pb);
+
+    let mut source = Frame {
+        index: 0,
+        entry_disparity: vec![0; ch],
+        payload: vec![Vec::new(); ch],
+    };
+    let mut canonical = Frame {
+        index: 0,
+        entry_disparity: vec![0; ch],
+        payload: vec![Vec::new(); ch],
+    };
+    decode_frame_body(body, &sb, None, &mut source).expect("source order");
+    decode_frame_body_canonical(body, &sb, None, &mut canonical).expect("canonical order");
+    for c in 0..ch {
+        for i in 0..pb as usize {
+            assert_eq!(
+                canonical.payload[c][i],
+                source.payload[c][i].reverse_bits(),
+                "channel {c} byte {i}"
+            );
+        }
+    }
+
+    let mut source_hash = AudioHasher::new(u64::MAX, ch, sb.bit_order);
+    source_hash.push_frame(&source.payload);
+    let mut canonical_hash = AudioHasher::new_canonical(u64::MAX, ch);
+    canonical_hash.push_frame(&canonical.payload);
+    assert_eq!(source_hash.finish(), canonical_hash.finish());
 }
 
 #[test]

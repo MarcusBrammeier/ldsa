@@ -39,8 +39,11 @@ pub fn audit(path: &str) -> Result<AuditReport, String> {
         plan.layout.clone(),
     )
     .map_err(|e| format!("{path}: {e}"))?;
+    // The digest is over canonical MSB-first bytes; decode straight into that
+    // order instead of reversing every byte again in the hasher.
+    reader.set_canonical(true);
 
-    let mut hasher = AudioHasher::new(plan.sb.total_bits_per_channel, ch, plan.sb.bit_order);
+    let mut hasher = AudioHasher::new_canonical(plan.sb.total_bits_per_channel, ch);
     let mut frame = Frame {
         index: 0,
         entry_disparity: vec![0; ch],
