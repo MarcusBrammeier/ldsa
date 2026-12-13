@@ -71,5 +71,6 @@ threads; WavPack rows from the matched reference sweep.
 | Audit, 6 threads | 108.54 MB/s | 46.69 MB/s | 2.32× |
 | Verify, 6 threads | 50.43 MB/s (179/179) | 21.45 MB/s (175/179) | 2.35× |
 
-Density: **1.8887×** vs WavPack **1.8219×**, i.e. 3.7% smaller output over the
-whole library. Four WavPack verifies abort on non-zero-padded DSF files.
+Density: **1.8887×** vs WavPack **1.8219×**, i.e. **3.54% smaller output**
+(equivalently, WavPack's output is 3.67% larger) over the whole library. Four
+WavPack verifies abort on non-zero-padded DSF files.
