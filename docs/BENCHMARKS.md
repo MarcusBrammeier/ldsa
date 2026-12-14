@@ -62,6 +62,13 @@ host and binary.
 **Verified ingest:** LDSA passes **179/179** (`--verify`); WavPack `-v` passes
 175/179 and aborts on 4 files with non-zero final-block DSF padding.
 
+**Round-trip fidelity:** restore is byte-exact on 179 of the 183 library paths.
+The four exceptions are DSF files whose data chunk carries roughly 1,996 bytes
+more than `sample_count` declares, with non-zero content in that overshoot; LDSA
+encodes exactly the audio the header specifies, so the overshoot is not
+preserved. `ldsa` and `ldsa-fast` produce identical output on those files, so
+this is a defined behaviour on malformed input rather than a decode defect.
+
 ---
 
 ## 2. `0.18.0` Mini-25 & A/B decode / audit measurements
