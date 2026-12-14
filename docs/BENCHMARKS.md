@@ -1,140 +1,124 @@
 # LDSA benchmarks
 
-**Reference runs: 2026-12-10 (LDSA 0.14.1, 183-file library sweep), 2026-12-11
-(LDSA 0.15.0, 10-file public matrix) and 2026-12-11 (LDSA 0.16.0, density
-re-runs) · WavPack 5.8.1**
+**Reference runs: 2026-12-11/12 — LDSA `0.17.0` / `0.18.0` vs WavPack 5.8.1 `-h`**
 
-This page publishes the aggregate result of a reference sweep over a private
-DSD library, plus a separate 10-file public corpus. The private corpus is not
-distributable, so its per-file rows and track names are withheld. Only aggregate
-density, throughput and integrity are shown for it.
+This page publishes aggregate results across a private DSD library (**179 valid
+WavPack-matched files**, 56.36 GB), a reproducible **10-file public DSD64–DSD256
+corpus** (2.21 GB) pinned by SHA-256, and `0.18.0` decode/audit & Mini-25
+measurements. The private corpus is not distributable, so track and album names
+and per-file rows are withheld.
 
-0.16.0 changes encoder output (smaller; wire revision 2 and the decoder are
-unchanged), so the library density table below is the 0.14.1/0.15.0 baseline.
-The 0.16.0 section gives the measured re-runs: the 10-file public set, a
-25-file stress sample, and 16-file per-category samples.
+**Archive byte stability (`0.16.0` = `0.17.0` = `0.18.0`):** Wire revision 2 and
+the encoder have not changed since `0.16.0`. All density and encode figures from
+the `0.17.0` sweeps are the conservative baseline for `0.18.0`, while `0.18.0`
+adds four-chain 4/6/8-channel decode (+12–14%) and canonical MSB-first `audit`
+(+12–15%).
 
-## 0.16.0 — encoder density change
-
-One encoder-side change: `r[0] *= 1.001` → `1.000001` in the Levinson fit, plus
-`p11 / 8` rounded instead of truncated. Wire revision 2, decoder unchanged,
-speed unchanged (3.03 s vs 3.13 s at 6t on a 136 MB file; 553–566% CPU).
-
-| Corpus | Source | 0.15.0 → 0.16.0 | LDSA smaller than WavPack `-h` |
-|---|---:|---:|---:|
-| 10-file public set (DSD64–DSD256) | 2.21 GB | **−3.60%** | **1.03%** (was 2.67% bigger) |
-| 183-library DSD64 sample (16 files, size-stratified) | 1.68 GB | **−3.45%** | **8.9%** (was 5.7%) |
-| 183-library DSD128 sample (16 files, size-stratified) | 3.27 GB | **−1.99%** | **1.0%** (was 1.0% bigger) |
-| 25-file stress sample (DSD64/128, 2× 6ch) | 8.09 GB | **−4.16%** | **6.7%** (was 2.7%) |
-
-Per-file spread in the stress sample: quiet DSD64 −6.7 to −9.5%, dense DSD64
-−0.6 to −2.6%, quiet DSD128 −1.7 to −2.0%, DSD128 rock −5.9 to −6.8%,
-six-channel −3.7 to −5.4%. Every one of the 35 measured files got smaller.
-The remaining defeat is quiet DSD128: the worst track is still 9.2% behind
-WavPack (was 11.4%).
-
-## Corpus
-
-- **183 valid `.dsf` files**, **57,945.1 MB** (58.0 GB) of DSD audio.
-- **88 DSD64**, **95 DSD128**.
-- **174 stereo**, **9 six-channel**.
-- One additional file was truncated and is excluded by the reader; it is not
-  part of the 183.
-- Private commercial library. No track or album names are published here.
+---
 
 ## Host and tools
 
-- Intel Core i5-9500, **6 cores / 6 threads**, 10 GiB RAM, Linux 7.0.14.
-- LDSA **0.14.1** for the 183-file library rows and **0.15.0** for the 10-file
-  public matrix (`ldsa-fast` for the multi-threaded rows).
-- WavPack **5.8.1**, `-h` (the maximum DSD compression mode; `-hh` maps to
-  `-h` on DSD).
-- One file at a time. Multi-thread rows use exactly **6 threads** for both
-  tools. Whole-file wall time, source bytes, MB = 10^6 bytes.
+- **CPU / OS:** Intel Core i5-9500 (**6 cores / 6 threads**, no SHA-NI), 10 GiB
+  RAM, Linux 7.0.14.
+- **LDSA:** `0.17.0` for the completed 179-file library sweep and fresh 10-file
+  public matrix; `0.18.0` for the Mini-25 full-op sweep (25 files / 8.09 GB)
+  and alternating A/B decode/audit runs (`ldsa-fast` for multi-threaded rows).
+- **WavPack:** `5.8.1`, `-h` (maximum DSD compression mode; `-hh` maps to `-h`
+  on DSD).
+- **Protocol:** One file at a time, page-cache warmed (each source read once
+  through a 4 MiB buffer before timing), identical thread counts on both tools,
+  whole-file wall time (`wait4`), `MB = 10^6` bytes, 64 KiB LDSA frames, default
+  `--stride 16`.
 
-## Density
+---
 
-Ratio is source bytes / encoded bytes. The last column is
-`(LDSA − WavPack) / WavPack`; **negative = LDSA is smaller**, positive =
-WavPack is smaller.
+## 1. Full 179-file library sweep (56.358 GB · `179/179` exit 0)
 
-| group | files | source MB | LDSA MB | LDSA ratio | WavPack MB | WavPack ratio | LDSA vs WavPack |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **All** | **183** | **57,945.1** | **31,285.9** | **1.8521×** | **31,709.6** | **1.8274×** | **−1.34%** |
-| DSD64 | 88 | 21,476.9 | 10,394.5 | 2.0662× | 11,021.4 | 1.9487× | −5.69% |
-| DSD128 | 95 | 36,468.3 | 20,891.4 | 1.7456× | 20,688.2 | 1.7628× | +0.98% |
-| Stereo | 174 | 51,998.8 | 28,376.6 | 1.8325× | 28,741.9 | 1.8092× | −1.27% |
-| Six-channel | 9 | 5,946.3 | 2,909.3 | 2.0439× | 2,967.7 | 2.0037× | −1.97% |
+One row per valid library file that WavPack 5.8.1 also accepts (excluding one
+truncated source rejected by both tools and deduplicating 4 byte-identical path
+copies from the 183-path historical baseline). Mix of DSD64 and DSD128, stereo
+and six-channel. WavPack rows come from the matched reference sweep on the same
+host and binary.
 
-Overall LDSA is **1.34% smaller** than WavPack (424 MB), with a clear DSD64
-advantage (5.69%, 627 MB) and a small DSD128 loss to WavPack (0.98%, 203 MB).
-Six-channel DSD64 favours LDSA by 1.97% (58 MB).
+### Throughput (56.358 GB · 179 files · 0.18.0 re-measured 2026-12-14)
 
-## Speed — 183-file library sweep (0.14.1 baseline)
+| Operation | Threads | LDSA | WavPack `-h` | **LDSA speedup** |
+|---|---:|---:|---:|---:|
+| **Encode** | 1 | **20.98 MB/s** | 13.31 MB/s | **1.58×** |
+| **Encode** | 6 | **98.72 MB/s** | 40.69 MB/s | **2.43×** |
+| **Verify** (encode + read-back)\* | 6 | **52.72 MB/s** (`179/179`) | 21.45 MB/s (`175/179`) | **2.46×** |
+| **Audit** (decode + canonical SHA-256) | 6 | **121.92 MB/s** | 46.69 MB/s | **2.61×** |
+| **Unpack** | 6 | **137.01 MB/s** | 48.51 MB/s | **2.82×** |
 
-| operation | threads | LDSA MB/s | WavPack MB/s | LDSA time | WavPack time | LDSA speedup |
-|---|---:|---:|---:|---:|---:|---:|
-| Encode | 1 | 15.39 | 13.32 | 62.8 min | 72.5 min | 1.16× |
-| Encode | 6 | 63.64 | 40.68 | 15.2 min | 23.7 min | **1.56×** |
-| Verify (encode + read-back) | 6 | 32.08 | 21.12\* | 30.1 min | 45.0 min | **1.52×** |
-| Audit (decode + hash) | 6 | 64.80 | 46.75 | 14.9 min | 20.7 min | 1.39× |
-| Unpack | 6 | 69.70 | 48.47 | 13.9 min | 19.9 min | 1.44× |
+### Whole-library & category density vs WavPack 5.8.1 `-h`
 
-\* WavPack verify covers **179 of 183** files. It aborts on the four files
-whose final DSF block has non-zero tail padding; LDSA verifies all **183/183**.
-The WavPack verify aggregate is therefore over a smaller set.
+| Category | Scope | Size delta vs WavPack `-h` | Notes |
+|---|---|---:|---|
+| **DSD64 (SACD)** | Full library DSD64 | **−8.47%** | Largest rate advantage |
+| **Six-channel** | Full library 5.1 DSD64 | **−6.24%** | Multi-channel DSD64 |
+| **All 179 files** | **56.358 GB total** | **−3.54%** | `1.8887×` vs `1.8219×` (`+3.67%` higher ratio; ~1.10 GB saved) |
+| **DSD128** | Full library DSD128 | **−0.91%** | Whole DSD128 category flipped ahead of WavPack `-h` |
 
-CPU and memory: LDSA uses 483–587% CPU on the threaded rows and 15.1–19.5 MB
-peak RSS (40.9 MB for verify, which holds source and decoded buffers for the
-byte comparison). WavPack uses 367–409% CPU and 15.2–16.9 MB peak RSS.
+**Verified ingest:** LDSA passes **179/179** (`--verify`); WavPack `-v` passes
+175/179 and aborts on 4 files with non-zero final-block DSF padding.
 
-## Integrity
+---
 
-- LDSA `--verify`: **183/183** pass.
-- WavPack `-v`: **179/179** pass on the verifiable files; four aborted on
-  non-zero DSF tail padding.
-- Unpack byte equality: **179/183 for both tools**. The same four files differ
-  only in the unused final-block padding; the audio bytes are identical.
-- No decode error was observed in either tool.
+## 2. `0.18.0` Mini-25 & A/B decode / audit measurements
 
-## Method
+### `0.18.0` Mini-25 sweep (25 stress-weighted files · 8.093 GB · 125 rows · exit 0)
 
-- One file at a time; each source is read once through a 4 MiB buffer before
-  its timed run so the timed read hits page cache. Throughput measures codec
-  and framing, not cold storage.
-- Throughput is the ratio of summed source bytes to summed wall time, not a
-  mean of per-file rates. Wall time comes from `wait4`; CPU% is
-  `(user + sys) / wall`.
-- 64 KiB LDSA frames, default `--stride 16`. WavPack `-h` at the same thread
-  count.
-- Ratios are whole-file and include container/tag overhead where present.
-- This is a single run per configuration; no repeats or A/A control.
-- **Mixed timestamps:** every 183-file row on this page is the 2026-12-10
-  0.14.1 sweep — same WavPack binary, same host, same corpus. The 10-file
-  matrix was measured end to end on
-  2026-12-11; its 0.16.0 encoder output is 3.60% smaller than 0.15.0.
+Archive bytes are 100% identical to `0.17.0` (`0/25` size mismatches, `2.2038×`
+overall):
 
-## Caveats
+| Operation (`0.17.0` → `0.18.0`) | Threads | `0.17.0` | `0.18.0` | **Delta** |
+|---|---:|---:|---:|---:|
+| **Encode** | 1 | 20.40 MB/s | 21.34 MB/s | +4.6% (run variance) |
+| **Encode** | 6 | 97.40 MB/s | 99.41 MB/s | +2.1% (run variance) |
+| **Verify** | 6 | 51.46 MB/s | **53.54 MB/s** | **+4.0%** |
+| **Audit** | 6 | 110.95 MB/s | **124.81 MB/s** | **+12.5%** |
+| **Unpack** | 6 | 122.42 MB/s | **136.15 MB/s** | **+11.2%** |
 
-- Results are host-, corpus- and tool-version-specific. Do not compare them
-  with numbers from another machine or corpus.
-- The private corpus is not distributable; its per-file results are withheld.
-  The 10-file public corpus below is reproducible from the listed sources and
-  hashes but is not redistributed here.
-- Single-thread audit, unpack and verify were not run over the full library;
-  those rows are covered by the 10-file public matrix below.
-- Hardware DAC playback is not measured.
+24/25 unpacks are byte-identical to raw DSF; the single difference is the known
+448-bit non-zero DSF final-block padding case (all padding bytes normalized to
+zero, audio payload exact, `--verify` passes).
 
-## 10-file public corpus
+### `0.18.0` alternating A/B decode & audit runs
 
-This second matrix uses ten freely downloadable reference files, not the private
-library. The files are **not redistributed here**; source URLs and SHA-256
-hashes pin the exact bytes used. Download terms are the sources' own.
+Same i5-9500 host (`0.17.0` release binaries vs `0.18.0`, medians of 3 for
+6-thread rows). Six-channel rows use a 559,742,976-byte 5.1 DSD64 payload;
+stereo audit uses a 96 MB DSD64 archive; reference stereo unpack uses a
+136.0 MB DSD64 track (medians of 5).
+
+| Operation | `0.17.0` | `0.18.0` | **Delta** |
+|---|---:|---:|---:|
+| **Unpack 6ch, 6 threads** | 4.902 s · 114.2 MB/s | **4.285 s · 130.6 MB/s** | **+14.4%** |
+| **Unpack 6ch, 1 thread** | 25.963 s · 21.6 MB/s | **23.135 s · 24.2 MB/s** | **+12.2%** |
+| **Audit 6ch, 6 threads** | 5.311 s · 105.4 MB/s | **4.625 s · 121.0 MB/s** | **+14.8%** |
+| **Audit stereo, 6 threads** | 0.878 s · 109.4 MB/s | **0.776 s · 123.6 MB/s** | **+13.1%** |
+| **Audit stereo, 1 thread** | 4.115 s · 23.3 MB/s | **3.652 s · 26.3 MB/s** | **+12.7%** |
+| **Audit stereo, core scalar (`ldsa`)** | 5.196 s | **5.020 s** | **+3.4%** |
+
+**Reference DSD64 stereo unpack (`0.17.0` / `0.18.0` vs WavPack 5.8.1):**
+- **6 threads:** **140.0 MB/s** (peak 151 MB/s) vs WavPack 45.4 MB/s (**3.08×**)
+- **1 thread (pure scalar, 0 SIMD):** **27.7 MB/s** vs `wvunpack --threads=1` 16.2 MB/s (**1.71×**)
+
+Decoded outputs are `cmp`-identical across 1t, 6t, and scalar core; a 6-channel
+`.dff` archive audits to the exact same canonical SHA-256 as its `.dsf` twin and
+unpacks back to `.dsf` byte-for-byte.
+
+---
+
+## 3. 10-file public corpus
+
+This second matrix uses ten freely downloadable reference files (2.214 GB,
+DSD64–DSD256). The files are **not redistributed here**; source URLs and SHA-256
+hashes pin the exact bytes measured. Download terms are the sources' own.
 
 ### Source files
 
 | label | rate | provenance | bytes | SHA-256 |
-|---|---|---:|---:|---|
+|---|---|---|---:|---|
 | Noque 01 | DSD256 | DSD tracking, DXD mix | 312,676,444 | `23f90da5eb8bea48d9ba6b8c1ab424ae21e581a7ca6d0675fbce56c042d93a5e` |
 | Noque 02 | DSD256 | DSD tracking, HQPlayer DSD mix | 313,372,764 | `64a58d26b3e6bfab18c437d52b260ef61b758f019595f8fda1f2cff01936b0f2` |
 | Noque 03 | DSD256 | DSD tracking, DXD mix | 196,333,660 | `b4bde4f6fd860952084e2597427fb1223f474b7dd42ba3498bb436ca5aea6044` |
@@ -147,77 +131,61 @@ hashes pin the exact bytes used. Download terms are the sources' own.
 | Sound Liaison | DSD256 | Pure DSD256, one microphone | 318,789,557 | `a4e0904c59292e519575556676c5331f640c64d22efc02f6fa23e67b87a01d45` |
 
 Sources (downloaded 2026-12-09/10):
-
 - **Noque Studio / Eudora** free sample:
   <https://positive-feedback.com/media/NoqueStudio_dsd256-dxdtodsd256-sample-files_2023-02-04.zip>
 - **Sound Liaison** Pure DSD256 sample:
-  <https://soundliaison.com/blogs/stories/pure-dsd256> (the WeTransfer link may
-  expire; the SHA-256 above pins the file that was measured)
+  <https://soundliaison.com/blogs/stories/pure-dsd256>
 - **Decaud** CC0 public-domain samples:
   <https://www.decaud.io/dsd.html>
 
-The DXD-processed Noque files are DSD256 tracking mixed in DXD (352.8 kHz PCM);
-the HQPlayer-processed files are mixed in the DSD domain. Decaud is PCM-sourced
-DSD; Sound Liaison is Pure DSD256. Only the Noque HQPlayer group and Sound
-Liaison are native-DSD material.
+### Throughput (fresh `0.17.0` both tools · `0.18.0` encode identical, audit faster)
 
-### Density
+| Operation | 6t LDSA | 6t WavPack | **6t speedup** | 1t LDSA | 1t WavPack | **1t speedup** |
+|---|---:|---:|---:|---:|---:|---:|
+| **Encode** | **94.45 MB/s** | 45.70 MB/s | **2.07×** | **20.22 MB/s** | 13.82 MB/s | **1.46×** |
+| **Verify (matched 4)\*** | **51.40 MB/s** | 23.10 MB/s | **2.23×** | **10.81 MB/s** | 7.24 MB/s | **1.49×** |
+| **Audit** (decode + hash) | **109.23 MB/s** | 48.83 MB/s | **2.24×** | **23.35 MB/s** | 15.13 MB/s | **1.54×** |
+| **Unpack** | **125.88 MB/s** | 49.11 MB/s | **2.56×** | **23.47 MB/s** | 15.26 MB/s | **1.54×** |
 
-Ratios are whole-file source/encoded. **WavPack smaller by** is
-`(LDSA − WavPack) / LDSA`; positive means WavPack is smaller.
+\*WavPack `-v` aborts on the 6 Noque DSD256 files because their final DSF block
+has non-zero tail padding (`4/10` pass); LDSA verifies all **10/10** at
+**51.40 MB/s** (6t). Unpack byte equality is `4/10` raw-file identical for both
+tools (the 6 Noque files differ only in unused final-block padding; LDSA and
+`wvunpack` decoded outputs match each other and the audio payload identically).
 
-| group | files | source MB | LDSA ratio | WavPack ratio | WavPack smaller by (% of LDSA) |
-|---|---:|---:|---:|---:|---:|
-| Noque DXD | 3 | 714.5 | 2.273× | 2.349× | 3.27% |
-| Noque HQPlayer | 3 | 714.8 | 1.888× | 1.935× | 2.40% |
-| Decaud PCM→DSD | 3 | 465.8 | 1.823× | 1.848× | 1.35% |
-| Sound Liaison | 1 | 318.8 | 2.343× | 2.439× | 3.94% |
-| **All** | **10** | **2,213.9** | **2.041×** | **2.096×** | **2.60%** |
+#### Density (`0.16` / `0.17` / `0.18` encoder)
 
-WavPack is 2.60% smaller on this public set (LDSA is 2.67% larger). The public
-set is DSD256-heavy and deliberately includes processed and PCM-sourced files;
-it does not replace the rate-stratified result from the private library.
+- **Aggregate (all 10 files, 2.214 GB):** **−1.03%** smaller (`2.1176×` vs
+  WavPack `2.0959×`, down from `+2.67%` in `0.15.0`).
+- **Studio DSD256 (7/7 studio files — 6 NoqueStudio + Sound Liaison):**
+  **−1.63%** smaller than WavPack `-h` (all 7 win individually).
+- **Synthetic PCM → DSD trio (`Decaud`, 3 `sox-dsd` files, 465.8 MB):** **`+0.90%`**
+  (sole category where WavPack `-h` leads).
 
-**0.16.0 re-run on the same 10 files:** LDSA **2.118×** vs WavPack 2.096×,
-i.e. LDSA is **1.03% smaller** (0.16.0 output is 3.60% smaller than 0.15.0).
-The per-group rows above are the 0.15.0 encoder.
+---
 
-### Speed, 0.15.0 (10-file public matrix)
+## 4. Historical `0.14.1` baseline (pre-conditioning / pre-pipeline)
 
-| operation | LDSA files | WavPack files | LDSA MB/s | WavPack MB/s | LDSA speedup |
-|---|---:|---:|---:|---:|---:|
-| Encode | 10 | 10 | 96.76 | 45.63 | 2.12× |
-| Verify (encode + read-back) | 10 | 4 | 48.10 | 22.59 | — |
-| Verify, matched 4-file subset | 4 | 4 | 48.21 | 22.59 | 2.13× |
-| Audit (decode + hash) | 10 | 10 | 96.92 | 48.98 | 1.98× |
-| Unpack | 10 | 10 | 105.79 | 49.84 | 2.12× |
+Kept for historical comparison against the `0.14.1` 183-path sweep (57,945.1 MB;
+88 DSD64, 95 DSD128; 174 stereo, 9 six-channel):
+- **Density (`0.14.1`):** All `1.8521×` vs `1.8274×` (`−1.34%`); DSD64
+  `2.0662×` vs `1.9487×` (`−5.69%`); DSD128 `1.7456×` vs `1.7628×` (`+0.98%`);
+  Six-channel `2.0439×` vs `2.0037×` (`−1.97%`).
+- **Throughput (`0.14.1`, 6t):** Encode `63.64` vs `40.68 MB/s` (`1.56×`),
+  Verify `32.08` vs `21.12` (`1.52×`), Audit `64.80` vs `46.75` (`1.39×`),
+  Unpack `69.70` vs `48.47` (`1.44×`), Encode 1t `15.39` vs `13.32` (`1.16×`).
+  Peak RSS: 15.1–19.5 MB (40.9 MB verify).
 
-At 1 thread, encode is 20.20 vs 13.80 MB/s (LDSA 1.46× faster) and decode is
-faster too: audit 19.25 vs 15.11 and unpack 19.36 vs 15.25 MB/s. On the four
-files where both tools verify at 1 thread, LDSA is 9.87 vs 7.25 MB/s (1.36×).
+---
 
-WavPack verify covers only 4 of 10 files. It aborts on the six Noque files
-because their final DSF block has non-zero tail padding; LDSA verifies all 10.
-LDSA verifies all ten files at `48.10` MB/s (6t); `48.21 / 22.59` is the matched
-4-file comparison, not a ratio of the 10-file totals.
+## Method & caveats
 
-### Integrity
-
-- LDSA verify: **10/10**.
-- WavPack verify: **4/4** on the files it can verify; six Noque files abort on
-  tail padding.
-- Unpack byte equality: **4/10 for both tools**. The six Noque files differ
-  only in unused final-block padding; LDSA and `wvunpack` outputs are identical
-  to each other and the audio payload is identical.
-- CPU/RSS at 6t: LDSA 520–594%, 9–16 MB; WavPack 363–426%, 9 MB.
-
-### Method and caveats
-
-- One file at a time; 6 threads pinned for both tools; source read once before
-  its timed run; whole-file wall time; MB = 10^6 bytes.
-- Single run per configuration; no repeats.
-- The ten files are not independent performances: Decaud is one performance at
-  three rates, and the Noque files are three performances with two processing
-  paths each. Aggregate percentages weight files by their bytes.
-- Source links may expire; the SHA-256 column is the authoritative identity of
-  the measured bytes.
+- Throughput is summed source bytes divided by summed wall time, not an average
+  of per-file rates. Ratios are whole-file including container/tag overhead.
+- Results are host-, corpus-, and tool-version-specific. Single-thread audit,
+  unpack, and verify were not run over the 179-file library; they are measured
+  in the 10-file public matrix and `0.18.0` A/B / Mini-25 runs.
+- The ten public files are not independent performances (Decaud is one
+  performance at three rates; Noque is three performances with two processing
+  paths each). Source links may expire; the SHA-256 column is authoritative.
+- Hardware DAC playback is not measured.

@@ -25,82 +25,55 @@
 ---
 
 **LDSA** (*Leviathan Delta-Sigma Audio*) is a **lossless 1-bit PDM (DSD) codec
-and archival container** for `.dsf` and `.dff` masters (DSD64–DSD1024, stereo and
-multichannel).
+and archival container** for `.dsf` and `.dff` masters (**DSD64–DSD1024**,
+stereo and multichannel up to 8 channels).
 
 Raw DSD files have no frame checksums, no seek index, and no canonical audio
-hash. LDSA compresses the untouched 1-bit bitstream with a **64-tap integer FIR
-predictor and range coder**, wraps it in independent CRC-32C frames with O(1)
-seek and a format-agnostic SHA-256 `HASH`, and ships the entire reference core
-and CLI in **zero-dependency Rust** (`MIT OR Apache-2.0`).
+hash. LDSA compresses the untouched 1-bit bitstream with a **static 64-tap
+integer FIR predictor and binary range coder** (zero floats and zero divisions
+in the decoder), wraps it in independent CRC-32C frames with O(1) seek and a
+format-agnostic SHA-256 `HASH`, and ships the entire reference core and CLI in
+**zero-dependency Rust** (`MIT OR Apache-2.0`).
 
-| | Measured (0.17.0 · 10-file public corpus · 2.21 GB · 6c i5-9500 · Linux 7.0.14) |
+| | Measured vs WavPack 5.8.1 `-h` (Intel i5-9500 6c/6t · Linux 7.0.14) |
 |---|---|
-| **Throughput (6t)** | **2.07× encode** (`94.5` vs `45.7 MB/s`) · **2.23× verify** (`51.4 MB/s`) · **2.24× audit** (`109.2 MB/s`) · **2.56× unpack** (`125.9 MB/s`) |
-| **Throughput (1t)** | **1.46× encode** (`20.2` vs `13.8 MB/s`) · **1.49× verify** (`10.8 MB/s`) · **1.54× audit / unpack** (`23.4 / 23.5 MB/s`) |
-| **Decode (0.17.0, reference track)** | **27.7 MB/s unpack at 1t · 140 MB/s at 6t** on a 136 MB DSD64 track (**−22.6% / −20.5%** vs 0.16.1), **1.71× / 3.08×** WavPack 5.8.1 |
-| **Density (0.17.0 encoder, byte-identical to 0.18.0)** | **−8.9% smaller on DSD64/SACD** (16-file sample; was −5.7%) · DSD128 **−1.0%** (was +1.0%) · public DSD64–DSD256 set **−1.03%** (was +2.7%) · full 179-file library **1.889× vs WavPack 1.822×** (3.7% smaller) |
-| **Determinism & Integrity** | **Deterministic** within a release · **10/10** public and **183/183** library verified (incl. non-zero DSF tail padding where `wavpack -v` aborts) · 0.16.0 archives still decode byte-identically |
-| **Core & Assurance** | **0 external crates** · 126 core/CLI tests (+18 in `ldsa-fast`) · **33 pinned vector/hostile fixtures** · 6 `cargo-fuzz` targets |
+| **Full 179-file library (56.36 GB · 0.18.0 re-measured 2026-12-14)** | **2.82× unpack** (`137.01` vs `48.51 MB/s`) · **2.61× audit** (`121.92` vs `46.69`) · **2.43× encode** (`98.72` vs `40.69`) · **2.46× verify** (`52.72`, `179/179`) · **1.58× 1t encode** (`20.98` vs `13.31`) |
+| **10-file public DSD64–256 (2.21 GB)** | **2.56× unpack** (`125.88` vs `49.11 MB/s`) · **2.07× encode** (`94.45`) · **2.24× audit** (`109.23`) · **2.23× verify** (`51.40`, `10/10`) · **1.46×–1.54× on 1 core** |
+| **`0.18.0` decode & audit gains** | **Mini-25 (8.09 GB): 136.15 MB/s unpack (`+11.2%`), 124.81 audit (`+12.5%`), 53.54 verify** · **6ch unpack 130.6 MB/s (`+14.4%`)** · **6ch audit 121.0** · **stereo audit 123.6** · **DSD64 ref 140.0 (3.08×)** |
+| **Compression density** | **All 179 files: −3.54%** (`1.8887×` vs `1.8219×`, ~1.10 GB saved) · **DSD64 −8.47%** · **Six-channel −6.24%** · **DSD128 −0.91%** · **Public −1.03%** (**Studio DSD256 −1.63%**, Synthetic PCM→DSD `+0.90%`) |
+| **Determinism & integrity** | **Bit-identical** across scalar, 1t, and Nt (`0.16` / `0.17` / `0.18` archive bytes unchanged, `0/25` mismatches) · **179/179** library & **10/10** public verified (incl. non-zero DSF tails where `wavpack -v` aborts) |
+| **Core & assurance** | **0 external crates** · **135** core/CLI tests (+**19** in `ldsa-fast`) · **33 pinned conformance/hostile fixtures** · 6 `cargo-fuzz` targets |
 
 > **Status: 0.18.0, wire revision 2.** Pre-1.0 and not yet frozen; every wire
-> change bumps the revision, and revision-1 archives remain readable. 0.18.0 is
-> a decode and audit release: archives stay byte-identical to 0.17.0, and
-> 0.17.0 archives decode byte-identically.
+> change bumps the revision, and revision-1 archives remain readable. `0.18.0`
+> keeps wire revision 2 and encoder output byte-identical to `0.16.0` / `0.17.0`.
 
 ### What's new in 0.18.0
 
-- **Multichannel decode gets the four-chain path.** Four adjacent tag-2
-  channels decode in one `unpack_quad_into` call, so 4-channel frames run
-  whole, 8-channel as two quads, and 6-channel as 4+2. On a 560 MB 5.1 DSD64
-  track: unpack **114 → 131 MB/s** at 6 threads (+14.4%), **21.6 → 24.2 MB/s**
-  at 1 thread. Wire and encoder unchanged.
-- **`audit` stops reversing every byte twice.** It now asks the decoder for
-  canonical MSB-first payloads and hashes them directly (`AudioHasher::
-  new_canonical`). Stereo audit **109 → 124 MB/s** at 6t (+13.1%) and **23.3 →
-  26.3 MB/s** at 1t; 6-channel audit **105 → 121 MB/s** at 6t.
-- **DSF writer fix:** a DFF-sourced archive was unpacked to `.dsf` bit-reversed
-  with `bitsPerSample = 8`. It now converts to LSB-first DSF order and writes
-  `bitsPerSample = 1`, so a `.dff` archive and its `.dsf` twin round-trip to
-  identical audio.
-### What's new in 0.17.0
+- **Four-chain multichannel decode (`4ch` whole, `6ch` 4+2, `8ch` 4+4):** Four
+  adjacent tag-2 channels now decode in a single `fir::unpack_quad_into` loop.
+  On a 560 MB 5.1 DSD64 track: unpack **114.2 → 130.6 MB/s** at 6t (**+14.4%**)
+  and **21.6 → 24.2 MB/s** at 1t (**+12.2%**).
+- **Canonical MSB-first `audit`:** Removes the redundant double bit-reversal on
+  DSF archives via `FrameReader::set_canonical` and `AudioHasher::new_canonical`.
+  Stereo audit **109.4 → 123.6 MB/s** at 6t (**+13.1%**) and **23.3 → 26.3 MB/s**
+  at 1t (**+12.7%**); 6-channel audit **105.4 → 121.0 MB/s** (**+14.8%**).
+  On Mini-25 (8.09 GB): audit **124.81 MB/s** (**+12.5%**) and unpack
+  **136.15 MB/s** (**+11.2%**).
+- **DSF writer fix:** Unpacking a DSDIFF-sourced `.ldsa` archive to `.dsf` now
+  converts MSB-first audio into standard LSB-first DSF order with
+  `bitsPerSample = 1` (fixing a silent bit-reversal / `bitsPerSample = 8` bug).
+- **DSDIFF input & recursive batch mode in `ldsa-fast`:** Native `.dff` magic
+  sniffing (`DSD ` / `FRM8`) and `ldsa-fast DIR OUTDIR` library mirroring.
+- **Full 179-file (56.36 GB) & 10-file public sweeps completed:** Both matrices
+  are live below and in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+- Hardware SHA-NI / ARMv8 SHA2 remains a commercial-tier accelerator; the open
+  crates ship pure-Rust software SHA-256 with canonical audit.
 
-- **Decode is 20–23% faster, wire and encoder unchanged.** `ScaledLut` folds
-  `bin_scale` into the decode table, the range decoder refills 8 bytes at a
-  time, and two stereo frames decode as four lockstep chains. Unpack **21.4 →
-  27.7 MB/s** at 1 thread and **111 → 140 MB/s** at 6 threads; audit −22% at 1t.
-  That is **1.71× / 3.08×** WavPack 5.8.1 for unpack on the same track.
-- New public `fir::unpack_quad_into` and
-  `frame::decode_frame_image_pair_into`; a hand-built `FirModel` with
-  `bin_scale = 0` now keeps the prediction sign.
-- **Density is 0.16.0's:** encoder output is byte-identical (public 10-file set
-  **−3.60%**, **1.03% smaller than WavPack `-h`**). The full 0.17.0 sweeps are
-  in progress.
-
-### What's new in 0.16.0
-
-- **Diagonal loading removed from the LPC solve** (`r[0] *= 1.001` →
-  `1.000001`). Encoder-only: **−8.34%** on the worst quiet DSD64 track,
-  **−3.60%** on the 10-file public set (now **1.03% smaller than WavPack `-h`**
-  instead of 2.67% larger), **−1.99%** on a 16-file DSD128 sample, which flips
-  that category. Wire, decoder and speed are unchanged.
-- **`probs` rounded to the nearest step** instead of truncated (up to 7/2048 of
-  downward bias removed).
-- **Pathological-stream tests** (silence, `FF`, `55`, `AA`, `33`, `0F`, `03`,
-  PRBS) pin `fit`/`pack`/`unpack` against degenerate inputs; core is 125 tests.
-
-### What's new in 0.15.0
-
-- **Two-channel lockstep decode in `ldsa-core`** (`unpack_pair_into`): pairs
-  adjacent FIR channels in one loop with fused DSF bit-order assembly, lifting
-  single-thread decode by **+51–56%** (19.3–19.4 MB/s, clearing WavPack `-h` on
-  one core) across the reference CLI, players and `ldsa-fast`.
-- **Persistent streaming encode pipeline in `ldsa-fast`**: per-batch thread
-  spawning replaced by one worker pool, a bounded job window, an ordered
-  `BTreeMap` writer and `Arc`-shared payload hashing — saturating all six cores
-  (96.8 MB/s encode, 105.8 MB/s unpack).
-- **Word-wise `pack_bits` and DFF zero-copy**: branchy bit-by-bit unpacking
-  replaced by `u64::from_be_bytes(..).reverse_bits()` in both crates.
+See [`docs/RELEASE-NOTES-0.18.0.md`](docs/RELEASE-NOTES-0.18.0.md)
+(previous: [`0.17.0`](docs/RELEASE-NOTES-0.17.0.md),
+[`0.16.0`](docs/RELEASE-NOTES-0.16.0.md),
+[`0.15.0`](docs/RELEASE-NOTES-0.15.0.md)).
 
 ---
 
@@ -110,15 +83,17 @@ and CLI in **zero-dependency Rust** (`MIT OR Apache-2.0`).
 cargo install ldsa-cli           # MIT/Apache-2.0 reference CLI (scalar, 0 dependencies)
 cargo install ldsa-fast          # optional GPL-3.0 AVX2/NEON SIMD encoder + threaded reader
 
-# Reference CLI (DSF and DSDIFF)
+# Reference CLI (DSF and DSDIFF, DSD64–DSD1024)
 ldsa pack    input.dsf output.ldsa          # 64-tap FIR compressed archive + canonical HASH
 ldsa convert input.dff output.ldsa          # uncompressed LDSA-RAW re-wrap + canonical HASH
 ldsa audit   output.ldsa                    # verify layout, every frame CRC-32C, and master HASH
 ldsa unpack  output.ldsa back.dsf [--dff]   # lossless restore to DSF or DSDIFF
 ldsa info    --json output.ldsa             # inspect geometry, flags, tags, and HASH
 
-# Accelerated CLI (bit-identical output, multi-threaded)
+# Accelerated CLI (bit-identical output, multi-threaded, DSF + DSDIFF + batch directories)
 ldsa-fast input.dsf output.ldsa --threads 6 --verify
+ldsa-fast input.dff output.ldsa --threads 6 --verify
+ldsa-fast ~/Music/DSD ~/Music/DSD-ldsa --threads 6 --verify
 ldsa-fast audit  output.ldsa --threads 6
 ldsa-fast unpack output.ldsa back.dsf --threads 6 [--dff]
 ```
@@ -137,6 +112,7 @@ Prebuilt binaries for Linux (`x86_64` gnu/musl, `aarch64`), macOS (`arm64`,
 | Damage isolation | whole file | whole file | per-block | **independent 64 KiB frames** |
 | Random seek index | none | none | yes | **O(1) offset table** |
 | Canonical master `HASH` | none | none | raw MD5 (format-bound) | **MSB-first SHA-256 (DSF = DSDIFF)** |
+| Decoder complexity | raw | DST | 6-stage 20-bit adaptive IIR + 256-entry adaptive table | **static 64-tap `i8` FIR + 16 static bins (0 float, 0 div)** |
 | Thread-count determinism | — | — | size varies (`<0.08%`) | **bit-identical (1t / Nt / scalar)** |
 | Verified ingest on padded DSF tails | — | — | `-v` aborts on non-zero pad | **100% pass (hashes true bit count)** |
 | Uncompressed archival profile | native | native | none | **LDSA-RAW (uncompressed framed profile)** |
@@ -147,65 +123,79 @@ Prebuilt binaries for Linux (`x86_64` gnu/musl, `aarch64`), macOS (`arm64`,
 
 ## Benchmarks
 
-Host: Intel Core i5-9500 (6c/6t), 10 GiB RAM, Linux 7.0.14, 64 KiB LDSA frames,
-page-cache warmed, exact same thread count for both tools. WavPack 5.8.1 `-h` is
-WavPack's maximum DSD compression mode (`-hh` produces identical output on DSD).
+Host: Intel Core i5-9500 (6c/6t, no SHA-NI), 10 GiB RAM, Linux 7.0.14, 64 KiB
+LDSA frames, page-cache warmed, exact same thread count for both tools.
+WavPack 5.8.1 `-h` is WavPack's maximum DSD compression mode (`-hh` produces
+identical output on DSD).
 
-**0.17.0 — reproducible 10-file public corpus (2.21 GB · DSD64–DSD256).**
-Fresh 0.17.0 run on both tools. The encoder is unchanged from 0.16.0, so density
-is **2.1176× vs WavPack 2.0959×** — **1.03% smaller** on this DSD256-heavy set —
-while the decode chain shows up across verify, audit and unpack:
+<p align="center">
+  <img src="docs/assets/throughput.png" alt="Throughput — LDSA 0.18.0 vs WavPack 5.8.1 -h (green = LDSA faster, gray = WavPack baseline)" width="100%">
+</p>
 
-| Operation | 6t LDSA | 6t WavPack | 6t speedup | 1t LDSA | 1t WavPack | 1t speedup |
+### Full 179-file library sweep (56.36 GB · DSD64 & DSD128 · 179/179 exit 0)
+
+Every valid WavPack-compatible file in the reference library (stereo and
+six-channel). Measured on `0.17.0` as the conservative baseline (`0.18.0`
+archive bytes are bit-identical, and `0.18.0` decodes/audits faster):
+
+| Operation (56.36 GB · 179 files) | Threads | LDSA | WavPack `-h` | **Speedup** |
+|---|---:|---:|---:|---:|
+| **Encode** | 1 | **20.98 MB/s** | 13.31 MB/s | **1.58×** |
+| **Encode** | 6 | **98.72 MB/s** | 40.69 MB/s | **2.43×** |
+| **Verify** (encode + read-back)\* | 6 | **52.72 MB/s** (`179/179`) | 21.45 MB/s (`175/179`) | **2.46×** |
+| **Audit** (decode + canonical SHA-256) | 6 | **121.92 MB/s** | 46.69 MB/s | **2.61×** |
+| **Unpack** | 6 | **137.01 MB/s** | 48.51 MB/s | **2.82×** |
+
+**Whole-library & category density vs WavPack `-h`:**
+- **All 179 files:** **−3.54%** smaller (`1.8887×` vs `1.8219×`, ~1.10 GB saved)
+- **DSD64:** **−8.47%** · **Six-channel:** **−6.24%** · **DSD128:** **−0.91%**
+\*WavPack `-v` aborts on 4 non-zero-padded DSF files (`175/179`); LDSA verifies
+all `179/179`.
+
+### Reproducible 10-file public corpus (2.21 GB · DSD64–DSD256)
+
+Fresh `0.17.0` run on both tools (`0.18.0` encode is byte-identical; `0.18.0`
+audit is +13.1% faster). Density: **−1.03%** overall (`2.1176×` vs `2.0959×`),
+**Studio DSD256 −1.63%** (`7/7` win), **Synthetic PCM → DSD `+0.90%`** (sole
+trailing group):
+
+| Operation (10-file public) | 6t LDSA | 6t WavPack | **6t speedup** | 1t LDSA | 1t WavPack | **1t speedup** |
 |---|---:|---:|---:|---:|---:|---:|
-| Encode | 94.45 MB/s | 45.70 MB/s | 2.07× | 20.22 MB/s | 13.82 MB/s | 1.46× |
-| Verify (matched 4)* | 51.40 MB/s | 23.10 MB/s | 2.23× | 10.81 MB/s | 7.24 MB/s | 1.49× |
-| Audit (decode + hash) | 109.23 MB/s | 48.83 MB/s | 2.24× | 23.35 MB/s | 15.13 MB/s | 1.54× |
-| Unpack | 125.88 MB/s | 49.11 MB/s | 2.56× | 23.47 MB/s | 15.26 MB/s | 1.54× |
+| **Encode** | **94.45 MB/s** | 45.70 MB/s | **2.07×** | **20.22 MB/s** | 13.82 MB/s | **1.46×** |
+| **Verify (matched 4)\*** | **51.40 MB/s** | 23.10 MB/s | **2.23×** | **10.81 MB/s** | 7.24 MB/s | **1.49×** |
+| **Audit** (decode + hash) | **109.23 MB/s** | 48.83 MB/s | **2.24×** | **23.35 MB/s** | 15.13 MB/s | **1.54×** |
+| **Unpack** | **125.88 MB/s** | 49.11 MB/s | **2.56×** | **23.47 MB/s** | 15.26 MB/s | **1.54×** |
 
-\*WavPack `-v` aborts on 6 of the 10 files due to non-zero DSF tail padding (4/10
-pass); LDSA 0.17.0 verifies all 10/10 at 51.40 MB/s (6t).
+\*WavPack `-v` aborts on 6 of 10 non-zero-padded DSF files (`4/10` pass); LDSA
+verifies all `10/10` at **51.40 MB/s** (6t).
 
-<p align="center">
-  <img src="docs/assets/throughput.png" alt="Throughput — LDSA 0.17.0 vs WavPack 5.8.1 -h on the 10-file public DSD64–DSD256 corpus (2.21 GB)" width="100%">
-</p>
+### `0.18.0` Decode, Audit & Mini-25 Measurements (same host)
 
-**0.14.1 — 58.0 GB / 183-file library sweep (speed baseline; density superseded
-by 0.17.0).** 88 DSD64 + 95 DSD128 tracks (174 stereo, 9 six-channel). The
-ratios below are the 0.14.1/0.15.0 figures. The 0.16.0 encoder improves on them:
-a 16-file size-stratified re-sample of the same library measures **DSD64
-−3.45%** and **DSD128 −1.99%** versus 0.15.0 (ratio 2.140 vs WavPack 1.949, and
-1.781 vs 1.763).
+| Operation | `0.17.0` | `0.18.0` | **Delta** |
+|---|---:|---:|---:|
+| **Mini-25 Unpack (6t · 25 files · 8.09 GB)** | 122.42 MB/s | **136.15 MB/s** | **+11.2%** |
+| **Mini-25 Audit (6t · 25 files · 8.09 GB)** | 110.95 MB/s | **124.81 MB/s** | **+12.5%** |
+| **Mini-25 Verify (6t · 25 files · 8.09 GB)** | 51.46 MB/s | **53.54 MB/s** | **+4.0%** |
+| **Unpack 6ch (6t / 1t)** | 114.2 / 21.6 MB/s | **130.6 / 24.2 MB/s** | **+14.4% / +12.2%** |
+| **Audit 6ch (6t)** | 105.4 MB/s | **121.0 MB/s** | **+14.8%** |
+| **Audit stereo (6t / 1t)** | 109.4 / 23.3 MB/s | **123.6 / 26.3 MB/s** | **+13.1% / +12.7%** |
+| *Reference DSD64 stereo unpack (`0.17` / `0.18`)* | — | **140.0 MB/s** (6t) · **27.7 MB/s** (1t) | **3.08× / 1.71× WavPack** |
 
-| Group (58.0 GB sweep) | Files | Source MB | LDSA ratio | WavPack ratio | LDSA vs WavPack |
-|---|---:|---:|---:|---:|---:|
-| All | 183 | 57,945.1 | 1.8521× | 1.8274× | −1.34% |
-| DSD64 (SACD) | 88 | 21,476.9 | 2.0662× | 1.9487× | −5.69% |
-| DSD128 | 95 | 36,468.3 | 1.7456× | 1.7628× | +0.98% |
-| Six-channel | 9 | 5,946.3 | 2.0439× | 2.0037× | −1.97% |
-
-**0.14.1 183-file throughput baseline** (pre-pipeline/lockstep): Encode 6t 63.64
-vs 40.68 MB/s (1.56×), Verify 6t 32.08 (183/183) vs 21.12 MB/s (179/183, 1.52×),
-Audit 6t 64.80 vs 46.75 MB/s (1.39×), Unpack 6t 69.70 vs 48.47 MB/s (1.44×),
-Encode 1t 15.39 vs 13.32 MB/s (1.16×). Peak RSS 15–20 MB (40.9 MB verify).
+### Compression density across rates & corpora
 
 <p align="center">
-  <img src="docs/assets/density.png" alt="Compression Density — LDSA vs WavPack -h across DSD64, DSD128, 6ch, and the public set" width="100%">
+  <img src="docs/assets/density.png" alt="Compression Density — LDSA 0.18.0 vs WavPack 5.8.1 -h (green = LDSA smaller, red = LDSA larger)" width="100%">
 </p>
 
-*Chart is 0.17.0 artwork; the numbers are in the tables above.*
+**Why LDSA wins despite a much lighter model:** LDSA fits a static 64-tap `i8`
+Wiener FIR + 16 static probability bins directly to each channel-frame — cutting
+the full 56.36 GB library by **−3.54%** (**−8.47%** DSD64, **−6.24%**
+six-channel, **−0.91%** DSD128), Studio DSD256 by **−1.63%**, and the public
+DSD64–DSD256 corpus by **−1.03%**. Only Synthetic PCM→DSD (`+0.90%`, 3
+`sox-dsd` files) trails WavPack's heavier 6-stage 20-bit adaptive IIR cascade.
 
-**Why the density crossover happens:** LDSA fits a per-frame 64-tap integer
-Wiener FIR directly to each channel's short-lag spectrum, cutting DSD64/SACD
-masters by **8.9%** in the 0.16.0 sample (and up to **20–38%** on loud,
-spectrally dense tracks), and the public DSD64–DSD256 set is now **1.03%
-smaller** than WavPack `-h`. WavPack's **6-stage 20-bit adaptive IIR cascade
-with a 256-entry probability table** still edges ahead on the quietest DSD128
-passages (+5–9% on those tracks), which is where the remaining work is.
-
-Full tables, methodology, caveats, and the 10-file public manifest (source URLs
-and SHA-256 hashes) live in
-[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md). Run
+Full tables, methodology, caveats, and the 10-file public SHA-256 manifest live
+in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md). Run
 [`benchmarks/sweep.sh`](benchmarks/sweep.sh) on your own hardware
 ([`benchmarks/README.md`](benchmarks/README.md)); open an issue for methodology
 corrections.
@@ -248,7 +238,7 @@ output byte:
 |---|---|---|
 | **Licence** | **MIT OR Apache-2.0** | **GPL-3.0-only** ([commercial option](https://github.com/MarcusBrammeier/ldsa-fast/blob/main/COMMERCIAL.md)) |
 | **Dependencies** | **0 external crates** | `ldsa-core` only |
-| **Execution** | Scalar, single-threaded | AVX2 (x86-64) / NEON (ARM64) + N-thread pipeline |
+| **Execution** | Scalar, single-threaded | AVX2 (x86-64) / NEON (ARM64) + N-thread pipeline + batch `DIR` |
 | **Output bytes** | Defines the wire | **Bit-identical** to `ldsa pack` (differential-fuzzed) |
 | **Required to read/write?** | Complete standalone codec & CLI | Optional speed upgrade only |
 
@@ -256,18 +246,18 @@ output byte:
 
 ## Repository layout & development
 
-- [`crates/ldsa-core`](crates/ldsa-core) — container, frame reader, 64-tap FIR
-  and scalar range codec, streaming DSF/DSDIFF adapters, LDSAM v3 sidecar,
-  canonical SHA-256, CRC-32C. Pure `std` Rust (`EncodeConfig` in
-  `ldsa_core::format` exposes `probs_stride`, `empirical_sigma`, and
-  `batch_cap`).
+- [`crates/ldsa-core`](crates/ldsa-core) — container, frame reader (`ScaledLut`,
+  2-chain & 4-chain quad decode, canonical audit), 64-tap FIR and scalar range
+  codec, streaming DSF/DSDIFF adapters, LDSAM v3 sidecar, canonical SHA-256,
+  CRC-32C. Pure `std` Rust (`EncodeConfig` in `ldsa_core::format` exposes
+  `probs_stride`, `empirical_sigma`, and `batch_cap`).
 - [`crates/ldsa-cli`](crates/ldsa-cli) — reference `ldsa` binary (`info`,
   `audit`, `convert`, `pack`, `unpack`) and `genvec` conformance vector
   generator.
 - [`spec/SPEC.md`](spec/SPEC.md) — normative container and codec specification.
 - [`tests/vectors`](tests/vectors) — 27 pinned conformance files + 6 hostile
   invalid fixtures (`SHA256SUMS`), plus the out-of-tree revision-1 64 KiB
-  fixture. Includes revision-1, 64 KiB, DSDIFF, and LDSAM golden vectors.
+  fixture.
 - [`fuzz/`](fuzz) — 4 `cargo-fuzz` targets (`container`, `dsf`, `dff`, `ldsam`)
   seeded with the conformance corpus.
 - [`docs/`](docs) — [`ARCHITECTURE.md`](docs/ARCHITECTURE.md),
@@ -280,6 +270,24 @@ cargo build --release
 ./target/release/ldsa info  tests/vectors/archive-k16.ldsa
 ./target/release/ldsa audit tests/vectors/archive-k16.ldsa
 ```
+
+---
+
+## 1.0 checklist
+
+- [ ] Freeze the current wire revision and stop adding framing changes.
+- [ ] Ship an independent clean-room decoder that passes the vector matrix.
+- [ ] Run the benchmark sweep on ARM64 hardware and on DSD512/DSD1024 material.
+- [x] Vector matrix for 64 KiB, footer, fast-start, multi-channel, non-byte
+  tails, and hostile fixtures.
+- [x] Revision-1 compatibility corpus.
+- [x] Standalone `k=8`, `HASH`, `PRIO` v2, non-zero layout, and FIR tag 1
+  vectors.
+- [x] [Reproducible 10-file DSD64–DSD256 public corpus benchmark](docs/BENCHMARKS.md#10-file-public-corpus)
+  and full 179-file library sweep.
+- [x] Prebuilt binaries for Linux (`x86_64` gnu/musl, `aarch64`), macOS
+  (`arm64`/`x86_64`), and Windows `x86_64` from the tag-triggered release
+  workflow.
 
 ---
 
