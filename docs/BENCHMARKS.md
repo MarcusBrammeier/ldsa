@@ -1,6 +1,6 @@
 # LDSA benchmarks
 
-**Reference runs: 2026-12-11/12 — LDSA `0.17.0` / `0.18.0` vs WavPack 5.8.1 `-h`**
+**Reference runs: 2026-12-11/12 and 2026-12-14 — LDSA `0.18.0` vs WavPack 5.8.1 `-h`**
 
 This page publishes aggregate results across a private DSD library (**179 valid
 WavPack-matched files**, 56.36 GB), a reproducible **10-file public DSD64–DSD256
@@ -9,10 +9,10 @@ measurements. The private corpus is not distributable, so track and album names
 and per-file rows are withheld.
 
 **Archive byte stability (`0.16.0` = `0.17.0` = `0.18.0`):** Wire revision 2 and
-the encoder have not changed since `0.16.0`. All density and encode figures from
-the `0.17.0` sweeps are the conservative baseline for `0.18.0`, while `0.18.0`
-adds four-chain 4/6/8-channel decode (+12–14%) and canonical MSB-first `audit`
-(+12–15%).
+the encoder have not changed since `0.16.0`, so every density figure here is
+identical across all three versions. The 179-file library throughput table was
+re-measured on `0.18.0` on 2026-12-14; `0.17.0` numbers survive only in the
+historical baseline section.
 
 ---
 
@@ -20,9 +20,10 @@ adds four-chain 4/6/8-channel decode (+12–14%) and canonical MSB-first `audit`
 
 - **CPU / OS:** Intel Core i5-9500 (**6 cores / 6 threads**, no SHA-NI), 10 GiB
   RAM, Linux 7.0.14.
-- **LDSA:** `0.17.0` for the completed 179-file library sweep and fresh 10-file
-  public matrix; `0.18.0` for the Mini-25 full-op sweep (25 files / 8.09 GB)
-  and alternating A/B decode/audit runs (`ldsa-fast` for multi-threaded rows).
+- **LDSA:** `0.18.0` for the 179-file library (re-measured 2026-12-14), the
+  Mini-25 full-op sweep (25 files / 8.09 GB) and the alternating A/B
+  decode/audit runs; `0.17.0` for the 10-file public matrix and the historical
+  baseline. Multi-threaded rows use `ldsa-fast`.
 - **WavPack:** `5.8.1`, `-h` (maximum DSD compression mode; `-hh` maps to `-h`
   on DSD).
 - **Protocol:** One file at a time, page-cache warmed (each source read once
@@ -62,12 +63,14 @@ host and binary.
 **Verified ingest:** LDSA passes **179/179** (`--verify`); WavPack `-v` passes
 175/179 and aborts on 4 files with non-zero final-block DSF padding.
 
-**Round-trip fidelity:** restore is byte-exact on 179 of the 183 library paths.
-The four exceptions are DSF files whose data chunk carries roughly 1,996 bytes
-more than `sample_count` declares, with non-zero content in that overshoot; LDSA
-encodes exactly the audio the header specifies, so the overshoot is not
-preserved. `ldsa` and `ldsa-fast` produce identical output on those files, so
-this is a defined behaviour on malformed input rather than a decode defect.
+**Round-trip fidelity:** restore is byte-exact on 179 of the 183 files on disk.
+The four failures are four distinct tracks, not the four byte-identical duplicate
+copies that make 183 paths resolve to the 179 tracks above. In each case the DSF
+data chunk carries roughly 1,996 bytes more than `sample_count` declares, with
+non-zero content in that overshoot; LDSA encodes exactly the audio the header
+specifies, so the overshoot is not preserved. `ldsa` and `ldsa-fast` produce
+identical output on those files, so this is defined behaviour on malformed input
+rather than a decode defect.
 
 ---
 

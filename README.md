@@ -135,8 +135,9 @@ identical output on DSD).
 ### Full 179-file library sweep (56.36 GB · DSD64 & DSD128 · 179/179 exit 0)
 
 Every valid WavPack-compatible file in the reference library (stereo and
-six-channel). Measured on `0.17.0` as the conservative baseline (`0.18.0`
-archive bytes are bit-identical, and `0.18.0` decodes/audits faster):
+six-channel). Re-measured on `0.18.0` on 2026-12-14; archive bytes are
+bit-identical to `0.17.0`, so density is unchanged while decode and audit are
+faster:
 
 | Operation (56.36 GB · 179 files) | Threads | LDSA | WavPack `-h` | **Speedup** |
 |---|---:|---:|---:|---:|
@@ -283,7 +284,7 @@ cargo build --release
 - [x] Revision-1 compatibility corpus.
 - [x] Standalone `k=8`, `HASH`, `PRIO` v2, non-zero layout, and FIR tag 1
   vectors.
-- [x] [Reproducible 10-file DSD64–DSD256 public corpus benchmark](docs/BENCHMARKS.md#10-file-public-corpus)
+- [x] [Reproducible 10-file DSD64–DSD256 public corpus benchmark](docs/BENCHMARKS.md#3-10-file-public-corpus)
   and full 179-file library sweep.
 - [x] Prebuilt binaries for Linux (`x86_64` gnu/musl, `aarch64`), macOS
   (`arm64`/`x86_64`), and Windows `x86_64` from the tag-triggered release
